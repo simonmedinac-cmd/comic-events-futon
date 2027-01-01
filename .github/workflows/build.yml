@@ -20,8 +20,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Generate signing key
         run: |
@@ -31,9 +31,6 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 36500 \
             -storepass comicevents -keypass comicevents \
             -dname "CN=Comic Events Extension"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
         env:
