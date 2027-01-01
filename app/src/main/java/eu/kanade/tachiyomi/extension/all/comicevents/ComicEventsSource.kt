@@ -18,7 +18,7 @@ class ComicEventsSource : HttpSource() {
 
     override val name = "Comic Events"
     override val baseUrl = "https://readcomicsonline.ru"
-    override val lang = "all"
+    override val lang = "en"
     override val supportsLatest = true
     override val client: OkHttpClient = network.client
 

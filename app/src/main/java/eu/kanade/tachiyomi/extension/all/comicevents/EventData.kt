@@ -113,7 +113,7 @@ object EventParser {
             series = arr.getString(1),
             volume = arr.getString(2),
             number = arr.getString(3),
-            hasWikiPage = arr.getInt(4) == 1,
+            hasWikiPage = if (arr.length() > 4) arr.getInt(4) == 1 else false,
             wikiTitle = if (arr.length() > 5) arr.optString(5).ifEmpty { null } else null
         )
     }
