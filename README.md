@@ -1,14 +1,15 @@
 # Comic Events — Extensión para Futon
 
-Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) que muestra eventos de cómics (Marvel, DC, Image, etc.) con su orden de lectura. Los números se leen desde [readcomicsonline.ru](https://readcomicsonline.ru).
+Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) que muestra eventos y series de cómics (Marvel, DC, Image, etc.) con su orden de lectura. Los números se leen desde [readcomicsonline.ru](https://readcomicsonline.ru).
 
 ## Qué hace
 
-- Muestra ~580 eventos de cómics como entradas navegables.
-- Para cada evento, lista el orden de lectura completo como capítulos.
+- Muestra 686 entradas navegables: 580 eventos/crossovers y 106 series populares.
+- ~14,850 números organizados en órdenes de lectura.
+- Para cada entrada, lista el orden de lectura completo como capítulos.
 - Al abrir un capítulo, busca y muestra las páginas del número en readcomicsonline.ru.
 - Filtra por editorial, género, tono y recepción.
-- Ordena por popularidad, puntuación, año, nombre o extensión.
+- Ordena por popularidad, puntuación, año, nombre o cantidad de números.
 
 ## Instalar
 
@@ -48,11 +49,22 @@ Copia tu `events.json` actualizado a `app/src/main/assets/events.json`, sube el 
 
 ## Cómo funciona
 
-1. Los datos de eventos vienen de `events.json`, incluido en el APK.
-2. Cada evento se presenta como un manga con su descripción, personajes y metadatos.
-3. El orden de lectura se muestra como capítulos numerados.
+1. Los datos vienen de `events.json` (~686 entradas), incluido en el APK.
+2. Cada evento o serie se presenta como un manga con su descripción, personajes y metadatos.
+3. El orden de lectura se muestra como capítulos numerados (~14,850 números en total).
 4. Al leer un capítulo, la extensión construye la URL en readcomicsonline.ru y extrae las imágenes.
 5. Si el slug directo no funciona, busca la serie en readcomicsonline.ru.
+
+## Datos incluidos
+
+| Tipo | Cantidad |
+|------|----------|
+| Eventos/crossovers | 580 |
+| Series populares | 106 |
+| Números totales | ~14,850 |
+| Editoriales | Marvel, DC, Image, Dark Horse, Valiant, IDW, BOOM!, Dynamite |
+
+Los datos se sincronizan desde [comic-events-finder](https://github.com/simonmedinac-cmd/comic-events-finder).
 
 ## Limitaciones
 
