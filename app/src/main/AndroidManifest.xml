@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Comic Events"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".ComicEventsUrlActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="readcomicsonline.ru"
+                    android:pathPattern="/comic/.*"
+                    android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <meta-data
+            android:name="tachiyomi.extension.class"
+            android:value=".ComicEventsSource" />
+        <meta-data
+            android:name="tachiyomi.extension.factory"
+            android:value="" />
+        <meta-data
+            android:name="tachiyomi.extension.nsfw"
+            android:value="0" />
+        <meta-data
+            android:name="tachiyomi.extension.hasReadme"
+            android:value="0" />
+        <meta-data
+            android:name="tachiyomi.extension.hasChangelog"
+            android:value="0" />
+    </application>
+
+</manifest>

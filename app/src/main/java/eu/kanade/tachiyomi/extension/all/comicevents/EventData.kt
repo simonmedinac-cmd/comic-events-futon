@@ -1,0 +1,132 @@
+package eu.kanade.tachiyomi.extension.all.comicevents
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class ComicEvent(
+    val id: Int,
+    val name: String,
+    val publisher: String,
+    val dates: String,
+    val year: Int,
+    val description: String,
+    val genres: List<String>,
+    val tone: String,
+    val characters: List<String>,
+    val score: Double?,
+    val reception: String?,
+    val receptionNote: String?,
+    val popularity: Int?,
+    val issueCount: Int,
+    val readingOrder: List<ReadingEntry>,
+    val sources: List<Pair<String, String>>,
+    val wiki: String?
+)
+
+data class ReadingEntry(
+    val type: Int,
+    val series: String,
+    val volume: String,
+    val number: String,
+    val hasWikiPage: Boolean,
+    val wikiTitle: String?
+) {
+    val typeName: String
+        get() = when (type) {
+            0 -> "Preludio"
+            1 -> "Principal"
+            2 -> "Tie-in"
+            3 -> "Epílogo"
+            else -> ""
+        }
+
+    val displayName: String
+        get() {
+            val vol = if (volume.isNotEmpty()) " Vol. $volume" else ""
+            val num = if (number.isNotEmpty()) " #$number" else ""
+            val prefix = if (type != 1) "[$typeName] " else ""
+            return "$prefix$series$vol$num"
+        }
+}
+
+object EventParser {
+
+    fun parse(jsonString: String): List<ComicEvent> {
+        val array = JSONArray(jsonString)
+        val events = mutableListOf<ComicEvent>()
+        for (i in 0 until array.length()) {
+            events.add(parseEvent(array.getJSONObject(i)))
+        }
+        return events
+    }
+
+    private fun parseEvent(obj: JSONObject): ComicEvent {
+        val genres = mutableListOf<String>()
+        obj.optJSONArray("g")?.let { arr ->
+            for (i in 0 until arr.length()) genres.add(arr.getString(i))
+        }
+
+        val characters = mutableListOf<String>()
+        obj.optJSONArray("c")?.let { arr ->
+            for (i in 0 until arr.length()) characters.add(arr.getString(i))
+        }
+
+        val readingOrder = mutableListOf<ReadingEntry>()
+        obj.optJSONArray("o")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                readingOrder.add(parseEntry(arr.getJSONArray(i)))
+            }
+        }
+
+        val sources = mutableListOf<Pair<String, String>>()
+        obj.optJSONArray("src")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val s = arr.getJSONArray(i)
+                sources.add(s.getString(0) to s.getString(1))
+            }
+        }
+
+        return ComicEvent(
+            id = obj.getInt("id"),
+            name = obj.getString("n"),
+            publisher = obj.getString("p"),
+            dates = obj.optString("w", ""),
+            year = obj.getInt("y"),
+            description = obj.optString("b", ""),
+            genres = genres,
+            tone = obj.optString("t", ""),
+            characters = characters,
+            score = if (obj.isNull("s")) null else obj.optDouble("s"),
+            reception = if (obj.isNull("r")) null else obj.optString("r"),
+            receptionNote = if (obj.isNull("rn")) null else obj.optString("rn"),
+            popularity = if (obj.isNull("pv")) null else obj.optInt("pv"),
+            issueCount = obj.optInt("k", 0),
+            readingOrder = readingOrder,
+            sources = sources,
+            wiki = obj.optString("wk", "").ifEmpty { null }
+        )
+    }
+
+    private fun parseEntry(arr: JSONArray): ReadingEntry {
+        return ReadingEntry(
+            type = arr.getInt(0),
+            series = arr.getString(1),
+            volume = arr.getString(2),
+            number = arr.getString(3),
+            hasWikiPage = arr.getInt(4) == 1,
+            wikiTitle = if (arr.length() > 5) arr.optString(5).ifEmpty { null } else null
+        )
+    }
+}
+
+fun seriesSlug(series: String, volume: String): String {
+    var slug = series.lowercase()
+        .replace("&", "and")
+        .replace("'", "")
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
+    if (volume.isNotEmpty() && volume != "1") {
+        slug = "$slug-vol-$volume"
+    }
+    return slug
+}

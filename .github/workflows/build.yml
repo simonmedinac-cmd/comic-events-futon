@@ -1,0 +1,99 @@
+name: Build and publish extension
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Generate signing key
+        run: |
+          keytool -genkeypair \
+            -keystore app/release.keystore \
+            -alias extension \
+            -keyalg RSA -keysize 2048 -validity 36500 \
+            -storepass comicevents -keypass comicevents \
+            -dname "CN=Comic Events Extension"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build APK
+        env:
+          KEYSTORE_FILE: release.keystore
+          KEYSTORE_PASSWORD: comicevents
+          KEY_ALIAS: extension
+          KEY_PASSWORD: comicevents
+        run: ./gradlew :app:assembleRelease
+
+      - name: Prepare repo branch
+        run: |
+          mkdir -p repo/icon
+
+          APK_PATH=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          APK_NAME="tachiyomi-all.comicevents-v1.4.1.apk"
+          cp "$APK_PATH" "repo/$APK_NAME"
+
+          # Get signing fingerprint
+          FINGERPRINT=$(keytool -list -v -keystore app/release.keystore -alias extension -storepass comicevents \
+            | grep "SHA-256:" | head -1 | sed 's/.*SHA-256: //' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+
+          # Copy icon
+          cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png repo/icon/eu.kanade.tachiyomi.extension.all.comicevents.png
+
+          # Create index.min.json
+          cat > repo/index.min.json << 'INDEXEOF'
+          [
+            {
+              "name": "Comic Events",
+              "pkg": "eu.kanade.tachiyomi.extension.all.comicevents",
+              "apk": "tachiyomi-all.comicevents-v1.4.1.apk",
+              "lang": "all",
+              "code": 1,
+              "version": "1.4.1",
+              "nsfw": 0,
+              "sources": [
+                {
+                  "name": "Comic Events",
+                  "lang": "all",
+                  "id": "7654321098765432",
+                  "baseUrl": "https://readcomicsonline.ru"
+                }
+              ]
+            }
+          ]
+          INDEXEOF
+
+          # Create repo.json
+          cat > repo/repo.json << REPOEOF
+          {
+            "title": "Comic Events Extension",
+            "website": "https://github.com/${{ github.repository }}",
+            "signingKeyFingerprint": "$FINGERPRINT"
+          }
+          REPOEOF
+
+      - name: Deploy to repo branch
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./repo
+          publish_branch: repo
+          force_orphan: true
