@@ -20,6 +20,11 @@ class ComicEventsSource : HttpSource() {
     override val baseUrl = "https://readcomicsonline.ru"
     override val lang = "en"
     override val supportsLatest = true
+
+    // Pinned so the source id never changes when name/lang are edited.
+    // Must stay in sync with the "id" field in index.min.json.
+    override val id: Long = 7654321098765432L
+
     override val client: OkHttpClient = network.client
 
     override fun headersBuilder(): Headers.Builder = Headers.Builder()

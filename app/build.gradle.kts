@@ -11,8 +11,8 @@ android {
         applicationId = "eu.kanade.tachiyomi.extension.all.comicevents"
         minSdk = 21
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.4.3"
+        versionCode = 4
+        versionName = "1.4.4"
     }
 
     signingConfigs {
