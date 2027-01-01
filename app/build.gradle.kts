@@ -42,5 +42,9 @@ android {
 }
 
 dependencies {
-    compileOnly("com.github.tachiyomiorg:extensions-lib:1.5")
+    compileOnly("com.github.keiyoushi:extensions-lib:18a8e26be2")
+    compileOnly("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+    compileOnly("com.squareup.okhttp3:okhttp:4.12.0")
+    compileOnly("io.reactivex:rxjava:1.3.8")
+    compileOnly("org.jsoup:jsoup:1.17.2")
 }
