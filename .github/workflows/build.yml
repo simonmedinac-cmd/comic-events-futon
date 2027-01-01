@@ -42,11 +42,11 @@ jobs:
 
       - name: Prepare repo branch
         run: |
-          mkdir -p repo/icon
+          mkdir -p repo/icon repo/apk
 
           APK_PATH=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           APK_NAME="tachiyomi-all.comicevents-v1.4.1.apk"
-          cp "$APK_PATH" "repo/$APK_NAME"
+          cp "$APK_PATH" "repo/apk/$APK_NAME"
 
           FINGERPRINT=$(keytool -list -v -keystore app/release.keystore -alias extension -storepass comicevents 2>/dev/null \
             | grep -i "sha-\?256" | head -1 | sed 's/.*: //' | tr -d ':' | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
