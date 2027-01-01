@@ -3,13 +3,25 @@ name: Build and publish extension
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -23,49 +35,38 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
-      - name: Generate signing key
+      - name: Test and lint
+        run: ./gradlew :app:testReleaseUnitTest :app:lintRelease
+
+      # The key must be the same on every release: Android rejects updates signed with a different one.
+      - name: Restore signing key
+        if: env.PUBLISH == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair \
-            -keystore app/release.keystore \
-            -alias extension \
-            -keyalg RSA -keysize 2048 -validity 36500 \
-            -storepass comicevents -keypass comicevents \
-            -dname "CN=Comic Events Extension"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Missing repository secrets KEYSTORE_BASE64 and/or KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -di > app/release.keystore
+          echo "KEYSTORE_FILE=release.keystore" >> "$GITHUB_ENV"
 
       - name: Build APK
         env:
-          KEYSTORE_FILE: release.keystore
-          KEYSTORE_PASSWORD: comicevents
-          KEY_ALIAS: extension
-          KEY_PASSWORD: comicevents
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleRelease
 
       - name: Prepare repo branch
-        run: |
-          mkdir -p repo/icon repo/apk
-
-          APK_PATH=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          APK_NAME="tachiyomi-en.comicevents-v1.4.4.apk"
-          cp "$APK_PATH" "repo/apk/$APK_NAME"
-
-          FINGERPRINT=$(keytool -list -v -keystore app/release.keystore -alias extension -storepass comicevents 2>/dev/null \
-            | grep -i "sha-\?256" | head -1 | sed 's/.*: //' | tr -d ':' | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
-          if [ -z "$FINGERPRINT" ]; then
-            FINGERPRINT=$(keytool -list -keystore app/release.keystore -alias extension -storepass comicevents 2>/dev/null \
-              | grep -o '[0-9A-Fa-f:]\{95\}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
-          fi
-          echo "Fingerprint: $FINGERPRINT"
-
-          cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png repo/icon/eu.kanade.tachiyomi.extension.all.comicevents.png
-
-          echo '[{"name":"Comic Events","pkg":"eu.kanade.tachiyomi.extension.all.comicevents","apk":"tachiyomi-en.comicevents-v1.4.4.apk","lang":"en","code":4,"version":"1.4.4","nsfw":0,"sources":[{"name":"Comic Events","lang":"en","id":"7654321098765432","baseUrl":"https://readcomicsonline.ru"}]}]' > repo/index.min.json
-
-          echo "{\"meta\":{\"name\":\"Comic Events\",\"shortName\":\"CE\",\"website\":\"https://github.com/${{ github.repository }}\",\"signingKeyFingerprint\":\"$FINGERPRINT\"}}" > repo/repo.json
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: .github/scripts/prepare-repo.sh
 
       - name: Deploy to repo branch
+        if: env.PUBLISH == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./repo
           publish_branch: repo
-          force_orphan: true
+          keep_files: true

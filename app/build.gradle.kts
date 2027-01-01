@@ -11,22 +11,24 @@ android {
         applicationId = "eu.kanade.tachiyomi.extension.all.comicevents"
         minSdk = 21
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.4.4"
+        versionCode = 5
+        versionName = "1.4.5"
     }
 
-    signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "debug.keystore")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "android"
-            keyAlias = System.getenv("KEY_ALIAS") ?: "androiddebugkey"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: "android"
+    // Without KEYSTORE_FILE (pull requests, local builds) the release APK is left unsigned.
+    val keystoreFile = System.getenv("KEYSTORE_FILE")
+    if (keystoreFile != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystoreFile)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "extension"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
         }
     }
@@ -47,4 +49,8 @@ dependencies {
     compileOnly("com.squareup.okhttp3:okhttp:4.12.0")
     compileOnly("io.reactivex:rxjava:1.3.8")
     compileOnly("org.jsoup:jsoup:1.17.2")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation("org.jsoup:jsoup:1.17.2")
 }

@@ -3,6 +3,9 @@ package eu.kanade.tachiyomi.extension.all.comicevents
 import org.json.JSONArray
 import org.json.JSONObject
 
+private val YEAR = Regex("(19|20)\\d{2}")
+private val NOT_SLUG = Regex("[^a-z0-9]+")
+
 data class ComicEvent(
     val id: Int,
     val name: String,
@@ -20,8 +23,15 @@ data class ComicEvent(
     val issueCount: Int,
     val readingOrder: List<ReadingEntry>,
     val sources: List<Pair<String, String>>,
-    val wiki: String?
-)
+    val wiki: String?,
+) {
+    /** From the first to the last year named in [dates], allowing for issues cover-dated a year later. */
+    val years: IntRange
+        get() {
+            val lastYear = YEAR.findAll(dates).maxOfOrNull { it.value.toInt() } ?: year
+            return year..maxOf(year + 1, lastYear)
+        }
+}
 
 data class ReadingEntry(
     val type: Int,
@@ -119,11 +129,12 @@ object EventParser {
     }
 }
 
+/** Identifies a series inside chapter URLs. It is not the slug the reader site uses. */
 fun seriesSlug(series: String, volume: String): String {
     var slug = series.lowercase()
         .replace("&", "and")
         .replace("'", "")
-        .replace(Regex("[^a-z0-9]+"), "-")
+        .replace(NOT_SLUG, "-")
         .trim('-')
     if (volume.isNotEmpty() && volume != "1") {
         slug = "$slug-vol-$volume"

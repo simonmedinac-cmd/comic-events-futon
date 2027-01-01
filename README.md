@@ -16,44 +16,55 @@ Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) qu
 1. En **Futon → Extensiones → Repositorios**, añade esta URL:
 
    ```
-   https://raw.githubusercontent.com/TU_USUARIO/comic-events-futon/repo/index.min.json
+   https://simonmedinac-cmd.github.io/comic-events-futon/index.min.json
    ```
 
-2. Busca "Comic Events" en la lista de extensiones e instálala.
+2. Busca "Comic Events" (idioma: inglés) en la lista de extensiones e instálala.
+
+La primera vez que abras un número, Futon puede pedir que resuelvas el captcha de Cloudflare de readcomicsonline.ru: toca **Continuar**, complétalo y vuelve al capítulo.
 
 ## Construir
 
-El APK se construye automáticamente con GitHub Actions al hacer push a `main`.
-El workflow genera la clave de firma, compila el APK y lo publica en la rama `repo`.
+GitHub Actions prueba cada pull request y, al llegar un cambio a `main`, firma el APK y lo publica en la rama `repo`, que GitHub Pages sirve en la URL de arriba.
+
+### Clave de firma
+
+Android solo actualiza una app si el APK nuevo lleva la misma firma, así que la clave es siempre la misma. Se guarda en dos secretos del repositorio (**Settings → Secrets and variables → Actions**):
+
+| Secreto | Contenido |
+|---------|-----------|
+| `KEYSTORE_BASE64` | El keystore en base64 (alias `extension`) |
+| `KEYSTORE_PASSWORD` | Su contraseña |
+
+Guarda una copia fuera de GitHub. Si se pierde, habrá que crear otra y todos tendrán que desinstalar y reinstalar la extensión:
+
+```sh
+keytool -genkeypair -keystore release.keystore -alias extension \
+  -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Comic Events Extension"
+base64 -w0 release.keystore
+```
 
 ### Construir localmente
 
 ```sh
-# Generar clave de firma (solo la primera vez)
-keytool -genkeypair -keystore app/release.keystore -alias extension \
-  -keyalg RSA -keysize 2048 -validity 36500 \
-  -storepass comicevents -keypass comicevents \
-  -dname "CN=Comic Events Extension"
-
-# Compilar
-KEYSTORE_FILE=release.keystore KEYSTORE_PASSWORD=comicevents \
-  KEY_ALIAS=extension KEY_PASSWORD=comicevents \
-  ./gradlew :app:assembleRelease
+./gradlew :app:testReleaseUnitTest :app:assembleRelease
 ```
 
-El APK queda en `app/build/outputs/apk/release/`.
+Sin `KEYSTORE_FILE` (ruta relativa a `app/`) y `KEYSTORE_PASSWORD`, el APK sale sin firmar. Queda en `app/build/outputs/apk/release/`.
 
 ## Actualizar los datos
 
-Copia tu `events.json` actualizado a `app/src/main/assets/events.json`, sube el cambio al versionCode en `app/build.gradle.kts` y haz push. GitHub Actions reconstruye el APK.
+1. Copia tu `events.json` a `app/src/main/assets/events.json`.
+2. Ejecuta `python3 tools/build_covers.py` para buscar las portadas de los eventos nuevos.
+3. Sube `versionCode` y `versionName` en `app/build.gradle.kts`.
+4. Lleva el cambio a `main`.
 
 ## Cómo funciona
 
-1. Los datos vienen de `events.json` (~686 entradas), incluido en el APK.
-2. Cada evento o serie se presenta como un manga con su descripción, personajes y metadatos.
-3. El orden de lectura se muestra como capítulos numerados (~14,850 números en total).
-4. Al leer un capítulo, la extensión construye la URL en readcomicsonline.ru y extrae las imágenes.
-5. Si el slug directo no funciona, busca la serie en readcomicsonline.ru.
+1. Los eventos vienen de `events.json` y las portadas de `covers.json`, ambos incluidos en el APK.
+2. Cada evento o serie se presenta como un manga y su orden de lectura como capítulos.
+3. Al abrir un capítulo, la extensión busca la serie en readcomicsonline.ru. El sitio distingue los relanzamientos por año y no por volumen, así que elige la etapa que se publicaba en el año del evento.
+4. Si no encuentra la serie o el número, muestra un error en vez de abrir otro cómic.
 
 ## Datos incluidos
 
@@ -68,6 +79,9 @@ Los datos se sincronizan desde [comic-events-finder](https://github.com/simonmed
 
 ## Limitaciones
 
-- Algunos nombres de series en `events.json` podrían no coincidir exactamente con los slugs en readcomicsonline.ru. La extensión intenta buscar automáticamente, pero puede fallar con series de nombre ambiguo.
-- No todos los números estarán disponibles en readcomicsonline.ru.
-- Los datos no se actualizan automáticamente; necesitas copiar un nuevo `events.json` y reconstruir.
+- No todos los números están en readcomicsonline.ru, sobre todo los de series antiguas.
+- El sitio suele publicar los annuals dentro de la serie principal, con direcciones irregulares, y la extensión todavía no los encuentra ahí.
+- Algunos eventos no tienen portada, sobre todo los de editoriales que no son Marvel ni DC.
+- Los datos no se actualizan solos.
+
+Las portadas se cargan desde los wikis de [Fandom](https://www.fandom.com/).
