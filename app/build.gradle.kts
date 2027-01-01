@@ -41,12 +41,6 @@ android {
     }
 }
 
-repositories {
-    mavenCentral()
-    google()
-    maven { url = uri("https://jitpack.io") }
-}
-
 dependencies {
     compileOnly("com.github.tachiyomiorg:extensions-lib:1.5")
 }
