@@ -48,18 +48,19 @@ jobs:
           APK_NAME="tachiyomi-all.comicevents-v1.4.1.apk"
           cp "$APK_PATH" "repo/$APK_NAME"
 
-          FINGERPRINT=$(keytool -list -v -keystore app/release.keystore -alias extension -storepass comicevents \
-            | grep "SHA-256:" | head -1 | sed 's/.*SHA-256: //' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          FINGERPRINT=$(keytool -list -v -keystore app/release.keystore -alias extension -storepass comicevents 2>/dev/null \
+            | grep -i "sha-\?256" | head -1 | sed 's/.*: //' | tr -d ':' | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+          if [ -z "$FINGERPRINT" ]; then
+            FINGERPRINT=$(keytool -list -keystore app/release.keystore -alias extension -storepass comicevents 2>/dev/null \
+              | grep -o '[0-9A-Fa-f:]\{95\}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          fi
+          echo "Fingerprint: $FINGERPRINT"
 
           cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png repo/icon/eu.kanade.tachiyomi.extension.all.comicevents.png
 
-          cat > repo/index.min.json << 'EOF'
-          [{"name":"Comic Events","pkg":"eu.kanade.tachiyomi.extension.all.comicevents","apk":"tachiyomi-all.comicevents-v1.4.1.apk","lang":"all","code":1,"version":"1.4.1","nsfw":0,"sources":[{"name":"Comic Events","lang":"all","id":"7654321098765432","baseUrl":"https://readcomicsonline.ru"}]}]
-          EOF
+          echo '[{"name":"Comic Events","pkg":"eu.kanade.tachiyomi.extension.all.comicevents","apk":"tachiyomi-all.comicevents-v1.4.1.apk","lang":"all","code":1,"version":"1.4.1","nsfw":0,"sources":[{"name":"Comic Events","lang":"all","id":"7654321098765432","baseUrl":"https://readcomicsonline.ru"}]}]' > repo/index.min.json
 
-          cat > repo/repo.json << REPOEOF
-          {"title":"Comic Events Extension","website":"https://github.com/${{ github.repository }}","signingKeyFingerprint":"$FINGERPRINT"}
-          REPOEOF
+          echo "{\"meta\":{\"name\":\"Comic Events\",\"shortName\":\"CE\",\"website\":\"https://github.com/${{ github.repository }}\",\"signingKeyFingerprint\":\"$FINGERPRINT\"}}" > repo/repo.json
 
       - name: Deploy to repo branch
         uses: peaceiris/actions-gh-pages@v4
