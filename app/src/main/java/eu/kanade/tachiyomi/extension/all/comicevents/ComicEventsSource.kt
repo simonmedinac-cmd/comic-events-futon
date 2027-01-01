@@ -19,7 +19,7 @@ class ComicEventsSource : HttpSource() {
     override val baseUrl = "https://readcomicsonline.ru"
     override val lang = "all"
     override val supportsLatest = true
-    override val client: OkHttpClient = network.cloudflareClient
+    override val client: OkHttpClient = network.client
 
     private val pageSize = 20
 
