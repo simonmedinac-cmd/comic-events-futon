@@ -53,11 +53,11 @@ data class ComicEvent(
 
 /** How much of an event can be read on the site. */
 enum class Availability(val label: String) {
-    COMPLETE("completo"),
-    PARTIAL("parcial"),
-    SCARCE("escaso"),
-    COLLECTED("recopilación"),
-    NONE("nada"),
+    COMPLETE("complete"),
+    PARTIAL("partial"),
+    SCARCE("scarce"),
+    COLLECTED("collected"),
+    NONE("none"),
 }
 
 /** Entry type of an edition that collects the event; they come after its reading order. */
@@ -75,11 +75,11 @@ data class ReadingEntry(
 ) {
     val typeName: String
         get() = when (type) {
-            0 -> "Preludio"
-            1 -> "Principal"
+            0 -> "Prelude"
+            1 -> "Main"
             2 -> "Tie-in"
-            3 -> "Epílogo"
-            COLLECTION -> "Recopilación"
+            3 -> "Epilogue"
+            COLLECTION -> "Collection"
             else -> ""
         }
 
@@ -88,7 +88,7 @@ data class ReadingEntry(
             val vol = if (volume.isNotEmpty()) " Vol. $volume" else ""
             val num = if (number.isNotEmpty()) " #$number" else ""
             val prefix = if (type != 1) "[$typeName] " else ""
-            val missing = if (sitePath == null) " (no disponible)" else ""
+            val missing = if (sitePath == null) " (unavailable)" else ""
             return "$prefix$series$vol$num$missing"
         }
 }

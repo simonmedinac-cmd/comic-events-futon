@@ -42,10 +42,10 @@ class EventDataTest {
 
     @Test
     fun filtersCombine() {
-        val marvel = search("Editorial: Marvel").size
-        val dc = search("Editorial: DC").size
-        assertEquals(marvel + dc, search("Editorial: Marvel", "Editorial: DC").size)
-        val complete = search("Editorial: Marvel", "Disponible: completo")
+        val marvel = search("Publisher: Marvel").size
+        val dc = search("Publisher: DC").size
+        assertEquals(marvel + dc, search("Publisher: Marvel", "Publisher: DC").size)
+        val complete = search("Publisher: Marvel", "Available: complete")
         assertEquals(true, complete.isNotEmpty() && complete.size < marvel)
         assertEquals(true, complete.all { it.publisher == "Marvel" && it.availability == Availability.COMPLETE })
         assertEquals(events.size, search().size)
@@ -87,8 +87,8 @@ class EventDataTest {
     @Test
     fun collectionsComeLastAndCanBeRead() {
         val knightfall = events.first { it.name == "Batman: Knightfall" }.readingOrder
-        assertEquals("[Recopilación] KnightFall Omnibus #1", knightfall.first { it.type == COLLECTION }.displayName)
-        assertEquals("[Recopilación] KnightFall Omnibus #86", knightfall.last().displayName)
+        assertEquals("[Collection] KnightFall Omnibus #1", knightfall.first { it.type == COLLECTION }.displayName)
+        assertEquals("[Collection] KnightFall Omnibus #86", knightfall.last().displayName)
         for (event in events) {
             val collections = event.readingOrder.dropWhile { it.type != COLLECTION }
             assertEquals(event.name, true, collections.all { it.type == COLLECTION && it.sitePath != null })

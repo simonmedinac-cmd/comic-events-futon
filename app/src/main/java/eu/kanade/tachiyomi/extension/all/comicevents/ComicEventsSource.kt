@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -25,6 +26,9 @@ private const val MAX_SEARCH_PAGES = 8
 /** Issues imported from xoxocomic.com carry this prefix in their sitePath. */
 private const val XOXO_PREFIX = "xoxo:"
 private const val XOXO_BASE_URL = "https://xoxocomic.com"
+
+/** Between facts that share a line of the description. */
+private const val SEPARATOR = " \u00b7 "
 
 class ComicEventsSource : HttpSource() {
 
@@ -46,9 +50,16 @@ class ComicEventsSource : HttpSource() {
     override val client: OkHttpClient = network.client.newBuilder()
         .addInterceptor { chain ->
             val request = chain.request()
-            val referer = "https://${request.url.host}/"
-            val sameSite = request.header("Referer") == referer
-            chain.proceed(if (sameSite) request else request.newBuilder().header("Referer", referer).build())
+            val page = imagePages[request.url.toString()]
+            val referer = request.header("Referer")?.toHttpUrlOrNull()
+            chain.proceed(
+                when {
+                    // A cover Futon fetches by itself, so it never went through imageRequest.
+                    page != null -> request.newBuilder().header("Referer", page).build()
+                    referer?.host == request.url.host -> request
+                    else -> request.newBuilder().header("Referer", "https://${request.url.host}/").build()
+                },
+            )
         }
         .build()
 
@@ -60,6 +71,7 @@ class ComicEventsSource : HttpSource() {
     private val eventsByYear by lazy { events.sortedByDescending { it.year } }
     private val covers by lazy { JSONObject(readAsset("covers.json")) }
     private val firstPageCovers = ConcurrentHashMap<Int, String>()
+    private val imagePages = ConcurrentHashMap<String, String>()
 
     /** First year each numbered volume shows up, which is close to the year it started. */
     private val volumeYears: Map<Pair<String, String>, Int> by lazy {
@@ -139,9 +151,11 @@ class ComicEventsSource : HttpSource() {
     private fun firstPageCover(event: ComicEvent): String? {
         firstPageCovers[event.id]?.let { return it }
         val path = event.readingOrder.firstNotNullOfOrNull { it.sitePath } ?: return null
+        val pageUrl = issuePathUrl(path)
         val image = runCatching {
-            parsePageImages(client.newCall(siteRequest(issuePathUrl(path))).execute().toDocument()).firstOrNull()
+            parsePageImages(client.newCall(siteRequest(pageUrl)).execute().toDocument()).firstOrNull()
         }.getOrNull() ?: return null // Cloudflare, or the issue moved: the placeholder is better than a crash.
+        imagePages[image] = pageUrl.toString()
         firstPageCovers[event.id] = image
         return image
     }
@@ -154,7 +168,7 @@ class ComicEventsSource : HttpSource() {
 
     private fun findEvent(manga: SManga): ComicEvent {
         val id = manga.url.removePrefix("/event/").toIntOrNull()
-        return eventsById[id] ?: throw IOException("Este evento ya no está en Comic Events")
+        return eventsById[id] ?: throw IOException("This event is no longer in Comic Events")
     }
 
     // Chapter list (reading order)
@@ -183,7 +197,7 @@ class ComicEventsSource : HttpSource() {
         val entry = order.getOrNull(index.toInt())?.takeIf { issueKey(it) == "$slug/$number" }
             ?: order.firstOrNull { issueKey(it) == "$slug/$number" }
         if (event == null || entry == null) {
-            throw IOException("Este número ya no está en el orden de lectura. Actualiza el evento.")
+            throw IOException("This issue is no longer in the reading order. Refresh the event.")
         }
         val volumeYear = volumeYears[entry.series to entry.volume]
         val years = if (volumeYear != null) volumeYear..volumeYear + 1 else event.years
@@ -219,6 +233,14 @@ class ComicEventsSource : HttpSource() {
 
     override fun imageUrlParse(response: Response): String = throw UnsupportedOperationException()
 
+    // Page images are served by a route that checks where the request came from. A browser names the page the
+    // image sits on, not the site root, and xoxocomic.com answers 403 to anything else.
+    override fun imageRequest(page: Page): Request {
+        val image = checkNotNull(page.imageUrl) { "Page without an image" }
+        val referer = page.url.ifEmpty { "https://${image.toHttpUrl().host}/" }
+        return Request.Builder().url(image).headers(headers.newBuilder().set("Referer", referer).build()).build()
+    }
+
     /** On xoxocomic.com "/all" puts every page of the issue on one screen. */
     private fun issuePathUrl(sitePath: String): HttpUrl = when {
         sitePath.startsWith(XOXO_PREFIX) ->
@@ -230,12 +252,12 @@ class ComicEventsSource : HttpSource() {
         val url = response.request.url
         if (response.code == 404) {
             response.close()
-            throw IOException("Este número no está en ${url.host}: $url")
+            throw IOException("This issue is not on ${url.host}: $url")
         }
         val document = response.toDocument()
         val images = parsePageImages(document)
-        if (images.isEmpty()) throw IOException("No se encontraron páginas en $url\n${describePage(document)}")
-        return images.mapIndexed { index, image -> Page(index, imageUrl = image) }
+        if (images.isEmpty()) throw IOException("No pages found at $url\n${describePage(document)}")
+        return images.mapIndexed { index, image -> Page(index, url = url.toString(), imageUrl = image) }
     }
 
     private fun findComic(request: Request, firstResults: Document, run: SeriesRun): SiteComic {
@@ -251,7 +273,7 @@ class ComicEventsSource : HttpSource() {
             }
             pickComic(comics, run.series, run.years)?.let { return it }
         }
-        throw IOException("${run.series} (${run.years.first}) no está en readcomicsonline.ru")
+        throw IOException("${run.series} (${run.years.first}) is not on readcomicsonline.ru")
     }
 
     /** Titles end in "(year)", so "Batman (" skips most of the unrelated results that "Batman" returns. */
@@ -303,26 +325,34 @@ class ComicEventsSource : HttpSource() {
         artist = event.publisher
         author = event.publisher
 
-        val parts = mutableListOf<String>()
-        parts.add(event.description)
-        parts.add("")
-        parts.add("Fechas: ${event.dates}")
-        parts.add("Editorial: ${event.publisher}")
-        if (event.tone.isNotEmpty()) parts.add("Tono: ${event.tone}")
-        if (event.characters.isNotEmpty()) parts.add("Personajes: ${event.characters.joinToString(", ")}")
-        if (event.reception != null) parts.add("Recepcion: ${event.reception}")
-        if (event.receptionNote != null) parts.add("  ${event.receptionNote}")
-        if (event.score != null) parts.add("Score: ${event.score}")
-        parts.add("Numeros: ${event.issueCount}")
+        // Futon renders the description as Markdown, where a single newline is only a space. Blank lines are
+        // what makes a paragraph, so related facts share a line and every group stands on its own.
+        val blocks = mutableListOf(
+            event.description,
+            listOf(event.dates, event.publisher, "${event.issueCount} issues").joinToString(SEPARATOR),
+        )
         val available = event.issues.count { it.sitePath != null }
-        parts.add("Disponible: ${event.availability.label} ($available de ${event.issues.size} números)")
+        blocks.add("Available: ${event.availability.label} ($available of ${event.issues.size})")
+
+        val kind = mutableListOf<String>()
+        if (event.tone.isNotEmpty()) kind.add("Tone: ${event.tone}")
+        if (event.genres.isNotEmpty()) kind.add("Genres: ${event.genres.joinToString(", ")}")
+        if (kind.isNotEmpty()) blocks.add(kind.joinToString(SEPARATOR))
+
+        if (event.characters.isNotEmpty()) blocks.add("Characters: ${event.characters.joinToString(", ")}")
+
+        val reception = mutableListOf<String>()
+        if (event.reception != null) reception.add("Reception: ${event.reception}")
+        if (event.score != null) reception.add("Score: ${event.score}")
+        if (reception.isNotEmpty()) blocks.add(reception.joinToString(SEPARATOR))
+        event.receptionNote?.let { blocks.add(it) }
+
         val collections = event.readingOrder.filter { it.type == COLLECTION }
         if (collections.isNotEmpty()) {
             val title = collections.first().series
-            parts.add("Recopilación al final de la lista: $title (${collections.size} en total)")
+            blocks.add("Collected edition at the end of the list: $title (${collections.size} in all)")
         }
-        if (event.genres.isNotEmpty()) parts.add("Generos: ${event.genres.joinToString(", ")}")
-        description = parts.joinToString("\n")
+        description = blocks.joinToString("\n\n")
 
         // No genres: Futon would offer them as filters, but under keys that never match the ones in the filter list.
         status = SManga.COMPLETED
