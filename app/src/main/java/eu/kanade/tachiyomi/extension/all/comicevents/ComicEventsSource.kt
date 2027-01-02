@@ -61,7 +61,7 @@ class ComicEventsSource : HttpSource() {
 
     private data class SeriesRun(val series: String, val years: IntRange)
 
-    private class IssueTarget(val run: SeriesRun, val number: String)
+    private class IssueTarget(val run: SeriesRun, val number: String, val sitePath: String?)
 
     // Popular (by popularity)
 
@@ -152,7 +152,7 @@ class ComicEventsSource : HttpSource() {
         }
         val volumeYear = volumeYears[entry.series to entry.volume]
         val years = if (volumeYear != null) volumeYear..volumeYear + 1 else event.years
-        return IssueTarget(SeriesRun(entry.series, years), entry.number.ifEmpty { "1" })
+        return IssueTarget(SeriesRun(entry.series, years), entry.number.ifEmpty { "1" }, entry.sitePath)
     }
 
     // Page list (from the reader site)
@@ -163,7 +163,12 @@ class ComicEventsSource : HttpSource() {
     override fun pageListRequest(chapter: SChapter): Request {
         val target = issueTarget(chapter)
         val slug = slugCache[target.run]
-        val url = if (slug != null) issueUrl(slug, target.number) else searchUrl(searchQueries(target.run).first(), 1)
+        val url = when {
+            target.sitePath != null -> "$baseUrl/comic/${target.sitePath}".toHttpUrl()
+            slug != null -> issueUrl(slug, target.number)
+            // Not there at the last import, but it may have been added since.
+            else -> searchUrl(searchQueries(target.run).first(), 1)
+        }
         return siteRequest(url).newBuilder().tag(IssueTarget::class.java, target).build()
     }
 
@@ -185,8 +190,9 @@ class ComicEventsSource : HttpSource() {
             response.close()
             throw IOException("Este número no está en readcomicsonline.ru: $url")
         }
-        val images = parsePageImages(response.toDocument())
-        if (images.isEmpty()) throw IOException("No se encontraron páginas en $url")
+        val document = response.toDocument()
+        val images = parsePageImages(document)
+        if (images.isEmpty()) throw IOException("No se encontraron páginas en $url\n${describePage(document)}")
         return images.mapIndexed { index, image -> Page(index, imageUrl = image) }
     }
 
@@ -263,6 +269,8 @@ class ComicEventsSource : HttpSource() {
         if (event.receptionNote != null) parts.add("  ${event.receptionNote}")
         if (event.score != null) parts.add("Score: ${event.score}")
         parts.add("Numeros: ${event.issueCount}")
+        val available = event.readingOrder.count { it.sitePath != null }
+        parts.add("Disponibles para leer: $available de ${event.readingOrder.size}")
         if (event.genres.isNotEmpty()) parts.add("Generos: ${event.genres.joinToString(", ")}")
         description = parts.joinToString("\n")
 

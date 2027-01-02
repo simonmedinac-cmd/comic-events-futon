@@ -15,6 +15,7 @@ class ReaderSiteTest {
         assertEquals(Triple("batman", 2016, null), years("Batman (2016-)"))
         assertEquals(Triple("infinity gauntlet", 1991, 1992), years("Infinity Gauntlet (1991-1992)"))
         assertEquals(Triple("infinity wars", 2018, 2018), years("Infinity Wars (2018)"))
+        assertEquals(Triple("action comics", 2011, 2016), years("Action Comics (2011-2016) (New 52)"))
         assertEquals(Triple("2000 ad", null, null), years("2000 AD"))
         assertEquals("amazing spider man", SiteComic("The Amazing Spider-Man (2022-)", "x").name)
     }
@@ -78,6 +79,25 @@ class ReaderSiteTest {
         )
         assertEquals(
             listOf("https://cdn.example/1.jpg", "https://readcomicsonline.ru/uploads/2.jpg"),
+            parsePageImages(document),
+        )
+    }
+
+    @Test
+    fun pageImagesAreFoundInScripts() {
+        val document = Jsoup.parse(
+            """
+            <img src="/uploads/manga/xmen-2024/cover/cover_250x350.jpg">
+            <script>var pages = [{"u":"https:\/\/cdn.example\/xmen-2024\/chapters\/5\/01.jpg"},
+            {"u":"\/uploads\/manga\/xmen-2024\/chapters\/5\/02.webp"}];</script>
+            """,
+            base,
+        )
+        assertEquals(
+            listOf(
+                "https://cdn.example/xmen-2024/chapters/5/01.jpg",
+                "https://readcomicsonline.ru/uploads/manga/xmen-2024/chapters/5/02.webp",
+            ),
             parsePageImages(document),
         )
     }

@@ -54,7 +54,7 @@ Sin `KEYSTORE_FILE` (ruta relativa a `app/`) y `KEYSTORE_PASSWORD`, el APK sale 
 
 ## Actualizar los datos
 
-1. Copia tu `events.json` a `app/src/main/assets/events.json`.
+1. Ejecuta `python3 tools/import_data.py RUTA_A_COMIC_EVENTS_FINDER`. Lee `events.json`, `read-links.json` y `comic_catalog.sql` de [comic-events-finder](https://github.com/simonmedinac-cmd/comic-events-finder) y guarda en cada número su dirección exacta en el sitio.
 2. Ejecuta `python3 tools/build_covers.py` para buscar las portadas de los eventos nuevos.
 3. Sube `versionCode` y `versionName` en `app/build.gradle.kts`.
 4. Lleva el cambio a `main`.
@@ -63,7 +63,7 @@ Sin `KEYSTORE_FILE` (ruta relativa a `app/`) y `KEYSTORE_PASSWORD`, el APK sale 
 
 1. Los eventos vienen de `events.json` y las portadas de `covers.json`, ambos incluidos en el APK.
 2. Cada evento o serie se presenta como un manga y su orden de lectura como capítulos.
-3. Al abrir un capítulo, la extensión busca la serie en readcomicsonline.ru. El sitio distingue los relanzamientos por año y no por volumen, así que elige la etapa que se publicaba en el año del evento.
+3. Al abrir un capítulo, la extensión va directo a la dirección guardada. Los números que no estaban en el catálogo del sitio aparecen como "(no disponible)"; si abres uno, lo busca por título y año, por si se añadió después.
 4. Si no encuentra la serie o el número, muestra un error en vez de abrir otro cómic.
 
 ## Datos incluidos
@@ -79,8 +79,7 @@ Los datos se sincronizan desde [comic-events-finder](https://github.com/simonmed
 
 ## Limitaciones
 
-- No todos los números están en readcomicsonline.ru, sobre todo los de series antiguas.
-- El sitio suele publicar los annuals dentro de la serie principal, con direcciones irregulares, y la extensión todavía no los encuentra ahí.
+- Solo 4.922 de los 14.850 números están en readcomicsonline.ru. Faltan sobre todo los de series antiguas.
 - Algunos eventos no tienen portada, sobre todo los de editoriales que no son Marvel ni DC.
 - Los datos no se actualizan solos.
 

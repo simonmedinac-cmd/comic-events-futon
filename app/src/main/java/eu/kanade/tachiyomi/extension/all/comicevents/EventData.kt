@@ -39,7 +39,9 @@ data class ReadingEntry(
     val volume: String,
     val number: String,
     val hasWikiPage: Boolean,
-    val wikiTitle: String?
+    val wikiTitle: String?,
+    /** "series-slug/chapter" on the reader site, or null when the issue was not there at the last import. */
+    val sitePath: String?,
 ) {
     val typeName: String
         get() = when (type) {
@@ -55,7 +57,8 @@ data class ReadingEntry(
             val vol = if (volume.isNotEmpty()) " Vol. $volume" else ""
             val num = if (number.isNotEmpty()) " #$number" else ""
             val prefix = if (type != 1) "[$typeName] " else ""
-            return "$prefix$series$vol$num"
+            val missing = if (sitePath == null) " (no disponible)" else ""
+            return "$prefix$series$vol$num$missing"
         }
 }
 
@@ -124,7 +127,8 @@ object EventParser {
             volume = arr.getString(2),
             number = arr.getString(3),
             hasWikiPage = if (arr.length() > 4) arr.getInt(4) == 1 else false,
-            wikiTitle = if (arr.length() > 5) arr.optString(5).ifEmpty { null } else null
+            wikiTitle = if (arr.length() > 5) arr.optString(5).ifEmpty { null } else null,
+            sitePath = if (arr.length() > 6) arr.optString(6).ifEmpty { null } else null,
         )
     }
 }
