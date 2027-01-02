@@ -8,7 +8,7 @@ Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) qu
 - ~14,850 números organizados en órdenes de lectura.
 - Para cada entrada, lista el orden de lectura completo como capítulos.
 - Al abrir un capítulo, busca y muestra las páginas del número en readcomicsonline.ru o xoxocomic.com.
-- Filtra por cuánto se puede leer de cada evento (completo: 90% o más; parcial: la mitad o más; escaso: menos de la mitad), década, editorial, género, personaje, recepción y tono. Puedes combinar varias opciones.
+- Filtra por cuánto se puede leer de cada evento (complete: 90% o más; partial: la mitad o más; scarce: menos de la mitad), década, editorial, género, personaje, recepción y tono. Puedes combinar varias opciones.
 - Ordena por popularidad, puntuación, año, nombre o cantidad de números.
 
 ## Instalar
@@ -63,7 +63,7 @@ Sin `KEYSTORE_FILE` (ruta relativa a `app/`) y `KEYSTORE_PASSWORD`, el APK sale 
 
 1. Los eventos vienen de `events.json` y las portadas de `covers.json`, ambos incluidos en el APK.
 2. Cada evento o serie se presenta como un manga y su orden de lectura como capítulos.
-3. Al abrir un capítulo, la extensión va directo a la dirección guardada. Los números que no estaban en el catálogo del sitio aparecen como "(no disponible)"; si abres uno, lo busca por título y año, por si se añadió después.
+3. Al abrir un capítulo, la extensión va directo a la dirección guardada. Los números que no estaban en el catálogo del sitio aparecen como "(unavailable)"; si abres uno, lo busca por título y año, por si se añadió después.
 4. Si no encuentra la serie o el número, muestra un error en vez de abrir otro cómic.
 
 ## Datos incluidos

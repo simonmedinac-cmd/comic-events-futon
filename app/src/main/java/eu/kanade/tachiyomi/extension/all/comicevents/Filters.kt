@@ -8,7 +8,7 @@ private const val MIN_PUBLISHER_EVENTS = 5
 private const val MAX_CHARACTERS = 12
 
 /**
- * One option of a category, e.g. "Editorial: Marvel". Futon shows the options of every category in a single
+ * One option of a category, e.g. "Publisher: Marvel". Futon shows the options of every category in a single
  * alphabetical list without headings, so each one names its category.
  */
 class Option(category: String, option: String, val matches: (ComicEvent) -> Boolean) {
@@ -23,19 +23,19 @@ private class CategoryFilter(category: Category) :
     Filter.Group<OptionFilter>(category.name, category.options.map(::OptionFilter))
 
 private class SortOption(val name: String, val comparator: Comparator<ComicEvent>) {
-    override fun toString() = "Orden: $name"
+    override fun toString() = "Sort: $name"
 }
 
 private val SORT_OPTIONS = arrayOf(
-    SortOption("más populares", compareByDescending { it.popularity ?: 0 }),
-    SortOption("más recientes", compareByDescending { it.year }),
-    SortOption("más antiguos", compareBy { it.year }),
-    SortOption("mejor puntuados", compareByDescending { it.score ?: 0.0 }),
-    SortOption("más largos", compareByDescending { it.issueCount }),
-    SortOption("nombre", compareBy { it.name }),
+    SortOption("most popular", compareByDescending { it.popularity ?: 0 }),
+    SortOption("newest", compareByDescending { it.year }),
+    SortOption("oldest", compareBy { it.year }),
+    SortOption("best rated", compareByDescending { it.score ?: 0.0 }),
+    SortOption("longest", compareByDescending { it.issueCount }),
+    SortOption("name", compareBy { it.name }),
 )
 
-private class SortFilter : Filter.Select<SortOption>("Orden", SORT_OPTIONS)
+private class SortFilter : Filter.Select<SortOption>("Sort", SORT_OPTIONS)
 
 fun buildFilterList(events: List<ComicEvent>) = FilterList(categories(events).map(::CategoryFilter) + SortFilter())
 
@@ -47,23 +47,23 @@ fun categories(events: List<ComicEvent>): List<Category> {
     val decades = events.map { it.decade }.distinct().sortedDescending()
 
     return listOf(
-        category("Disponible", Availability.entries.map { it.label }) { event, label ->
+        category("Available", Availability.entries.map { it.label }) { event, label ->
             event.availability.label == label || (label == Availability.COLLECTED.label && event.isCollected)
         },
-        category("Década", decades.map { "$it" }) { event, decade -> "${event.decade}" == decade },
-        category("Editorial", publishers.sorted() + OTHER) { event, publisher ->
+        category("Decade", decades.map { "$it" }) { event, decade -> "${event.decade}" == decade },
+        category("Publisher", publishers.sorted() + OTHER) { event, publisher ->
             event.publisher == publisher || (publisher == OTHER && event.publisher !in publishers)
         },
-        category("Género", genres.sorted()) { event, genre -> genre in event.genres },
-        category("Personaje", characters.sorted()) { event, character -> character in event.characters },
-        category("Recepción", events.mapNotNull { it.reception }.distinct().sorted()) { event, reception ->
+        category("Genre", genres.sorted()) { event, genre -> genre in event.genres },
+        category("Character", characters.sorted()) { event, character -> character in event.characters },
+        category("Reception", events.mapNotNull { it.reception }.distinct().sorted()) { event, reception ->
             event.reception == reception
         },
-        category("Tono", events.map { it.tone }.distinct().sorted()) { event, tone -> event.tone == tone },
+        category("Tone", events.map { it.tone }.distinct().sorted()) { event, tone -> event.tone == tone },
     )
 }
 
-private const val OTHER = "otras"
+private const val OTHER = "other"
 
 private fun category(name: String, options: List<String>, matches: (ComicEvent, String) -> Boolean) =
     Category(name, options.map { option -> Option(name, option) { matches(it, option) } })

@@ -73,8 +73,8 @@ fun describePage(document: Document): String {
         image.attributes().filter { "src" in it.key || "data" in it.key }
             .joinToString(" ") { "${it.key}=${it.value.take(90)}" }
     }
-    return "Título: ${document.title()}\nIds: ${ids.joinToString()}\n" +
-        "Imágenes (${images.size}): ${images.takeLast(4).joinToString(" | ")}"
+    return "Title: ${document.title()}\nIds: ${ids.joinToString()}\n" +
+        "Images (${images.size}): ${images.takeLast(4).joinToString(" | ")}"
 }
 
 private fun imageUrl(image: Element): String {
