@@ -26,6 +26,13 @@ private const val MAX_SEARCH_PAGES = 8
 /** Issues imported from xoxocomic.com carry this prefix in their sitePath. */
 private const val XOXO_PREFIX = "xoxo:"
 private const val XOXO_BASE_URL = "https://xoxocomic.com"
+private const val XOXO_HOST = "xoxocomic.com"
+
+/** Paths of the page images, to tell them from the reader pages that hold them. */
+private val IMAGE_PATH = Regex("""\.(?:jpe?g|png|webp|gif|avif)$""", RegexOption.IGNORE_CASE)
+
+/** What a browser accepts when it is an <img> asking, not a document. */
+private const val IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
 /** Between facts that share a line of the description. */
 private const val SEPARATOR = " \u00b7 "
@@ -53,14 +60,19 @@ class ComicEventsSource : HttpSource() {
     override val client: OkHttpClient = network.client.newBuilder()
         .addInterceptor { chain ->
             val request = chain.request()
-            val page = imagePages[request.url.toString()]
-            val referer = request.header("Referer")?.toHttpUrlOrNull()
             chain.proceed(
                 when {
-                    // A cover Futon fetches by itself, so it never went through imageRequest.
-                    page != null -> request.newBuilder().header("Referer", page).build()
-                    referer?.host == request.url.host -> request
-                    else -> request.newBuilder().header("Referer", "https://${request.url.host}/").build()
+                    // Every xoxocomic.com page carries <meta name="referrer" content="no-referrer">, so the
+                    // browser asks for the image with no Referer at all, and the site turns away a request
+                    // that brings one. Ask the way that page's own <img> does.
+                    isSiteImage(request.url) -> request.newBuilder()
+                        .removeHeader("Referer")
+                        .header("Accept", IMAGE_ACCEPT)
+                        .header("Sec-Fetch-Dest", "image")
+                        .header("Sec-Fetch-Mode", "no-cors")
+                        .header("Sec-Fetch-Site", "same-origin")
+                        .build()
+                    else -> withReferer(request)
                 },
             )
         }
@@ -76,6 +88,21 @@ class ComicEventsSource : HttpSource() {
             }
         }
         .build()
+
+    private fun isSiteImage(url: HttpUrl): Boolean =
+        url.host.endsWith(XOXO_HOST) && IMAGE_PATH.containsMatchIn(url.encodedPath)
+
+    /** readcomicsonline.ru wants to be told where the request came from; only xoxocomic.com refuses it. */
+    private fun withReferer(request: Request): Request {
+        val page = imagePages[request.url.toString()]
+        val referer = request.header("Referer")?.toHttpUrlOrNull()
+        return when {
+            // A cover Futon fetches by itself, so it never went through imageRequest.
+            page != null -> request.newBuilder().header("Referer", page).build()
+            referer?.host == request.url.host -> request
+            else -> request.newBuilder().header("Referer", "https://${request.url.host}/").build()
+        }
+    }
 
     private val events: List<ComicEvent> by lazy {
         EventParser.parse(readAsset("events.json")).filter { it.readingOrder.isNotEmpty() }
