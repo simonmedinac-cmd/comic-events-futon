@@ -31,8 +31,10 @@ class ComicEventsSource : HttpSource() {
     // Pinned: Futon finds the source by this id, so it must not change when name or lang do.
     override val id: Long = 7654321098765432L
 
-    // The host's User-Agent is kept because Cloudflare ties its clearance to the one that solved the captcha.
-    override fun headersBuilder(): Headers.Builder = super.headersBuilder().add("Referer", "$baseUrl/")
+    // No User-Agent on purpose: Futon then fills in the one its WebView uses. Cloudflare only accepts the captcha
+    // clearance from the User-Agent that solved it, and HttpSource's default is a fixed one that never matches.
+    override fun headersBuilder(): Headers.Builder =
+        super.headersBuilder().removeAll("User-Agent").add("Referer", "$baseUrl/")
 
     private val events: List<ComicEvent> by lazy {
         EventParser.parse(readAsset("events.json")).filter { it.readingOrder.isNotEmpty() }
