@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -46,9 +47,16 @@ class ComicEventsSource : HttpSource() {
     override val client: OkHttpClient = network.client.newBuilder()
         .addInterceptor { chain ->
             val request = chain.request()
-            val referer = "https://${request.url.host}/"
-            val sameSite = request.header("Referer") == referer
-            chain.proceed(if (sameSite) request else request.newBuilder().header("Referer", referer).build())
+            val page = imagePages[request.url.toString()]
+            val referer = request.header("Referer")?.toHttpUrlOrNull()
+            chain.proceed(
+                when {
+                    // A cover Futon fetches by itself, so it never went through imageRequest.
+                    page != null -> request.newBuilder().header("Referer", page).build()
+                    referer?.host == request.url.host -> request
+                    else -> request.newBuilder().header("Referer", "https://${request.url.host}/").build()
+                },
+            )
         }
         .build()
 
@@ -60,6 +68,7 @@ class ComicEventsSource : HttpSource() {
     private val eventsByYear by lazy { events.sortedByDescending { it.year } }
     private val covers by lazy { JSONObject(readAsset("covers.json")) }
     private val firstPageCovers = ConcurrentHashMap<Int, String>()
+    private val imagePages = ConcurrentHashMap<String, String>()
 
     /** First year each numbered volume shows up, which is close to the year it started. */
     private val volumeYears: Map<Pair<String, String>, Int> by lazy {
@@ -139,9 +148,11 @@ class ComicEventsSource : HttpSource() {
     private fun firstPageCover(event: ComicEvent): String? {
         firstPageCovers[event.id]?.let { return it }
         val path = event.readingOrder.firstNotNullOfOrNull { it.sitePath } ?: return null
+        val pageUrl = issuePathUrl(path)
         val image = runCatching {
-            parsePageImages(client.newCall(siteRequest(issuePathUrl(path))).execute().toDocument()).firstOrNull()
+            parsePageImages(client.newCall(siteRequest(pageUrl)).execute().toDocument()).firstOrNull()
         }.getOrNull() ?: return null // Cloudflare, or the issue moved: the placeholder is better than a crash.
+        imagePages[image] = pageUrl.toString()
         firstPageCovers[event.id] = image
         return image
     }
@@ -219,6 +230,14 @@ class ComicEventsSource : HttpSource() {
 
     override fun imageUrlParse(response: Response): String = throw UnsupportedOperationException()
 
+    // Page images are served by a route that checks where the request came from. A browser names the page the
+    // image sits on, not the site root, and xoxocomic.com answers 403 to anything else.
+    override fun imageRequest(page: Page): Request {
+        val image = checkNotNull(page.imageUrl) { "Page without an image" }
+        val referer = page.url.ifEmpty { "https://${image.toHttpUrl().host}/" }
+        return Request.Builder().url(image).headers(headers.newBuilder().set("Referer", referer).build()).build()
+    }
+
     /** On xoxocomic.com "/all" puts every page of the issue on one screen. */
     private fun issuePathUrl(sitePath: String): HttpUrl = when {
         sitePath.startsWith(XOXO_PREFIX) ->
@@ -235,7 +254,7 @@ class ComicEventsSource : HttpSource() {
         val document = response.toDocument()
         val images = parsePageImages(document)
         if (images.isEmpty()) throw IOException("No se encontraron páginas en $url\n${describePage(document)}")
-        return images.mapIndexed { index, image -> Page(index, imageUrl = image) }
+        return images.mapIndexed { index, image -> Page(index, url = url.toString(), imageUrl = image) }
     }
 
     private fun findComic(request: Request, firstResults: Document, run: SeriesRun): SiteComic {
