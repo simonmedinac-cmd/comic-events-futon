@@ -17,8 +17,38 @@ class EventDataTest {
 
     @Test
     fun filterOptionsMatchTheData() {
-        assertEquals(events.mapNotNull { it.reception }.toSet(), RECEPTIONS.toSet())
-        assertEquals(events.map { it.tone }.toSet(), TONES.toSet())
+        // Every option finds something, and its name is unique: Futon drops repeated names.
+        val options = buildFilterList(events).filterIsInstance<CategoryFilter>().flatMap { it.state }
+        assertEquals(emptyList<String>(), options.filter { events.none(it.matches) }.map { it.name })
+        assertEquals(options.size, options.distinctBy { it.name }.size)
+    }
+
+    private fun search(vararg names: String): List<ComicEvent> {
+        val filters = buildFilterList(events)
+        val options = filters.filterIsInstance<CategoryFilter>().flatMap { it.state }
+        for (name in names) options.first { it.name == name }.state = true
+        return applyFilters(events, filters)
+    }
+
+    @Test
+    fun filtersCombine() {
+        val marvel = search("Editorial: Marvel").size
+        val dc = search("Editorial: DC").size
+        assertEquals(marvel + dc, search("Editorial: Marvel", "Editorial: DC").size)
+        val complete = search("Editorial: Marvel", "Disponible: completo")
+        assertEquals(true, complete.isNotEmpty() && complete.size < marvel)
+        assertEquals(true, complete.all { it.publisher == "Marvel" && it.availability == Availability.COMPLETE })
+        assertEquals(events.size, search().size)
+    }
+
+    @Test
+    fun availabilityLevels() {
+        fun level(name: String) = events.first { it.name == name }.availability
+        assertEquals(Availability.COMPLETE, level("Avengers: Armageddon"))
+        assertEquals(Availability.PARTIAL, level("Empyre"))
+        assertEquals(Availability.SCARCE, level("Savage Dragon"))
+        assertEquals(Availability.COLLECTED, level("Batman: Knightfall"))
+        assertEquals(Availability.NONE, level("Preacher"))
     }
 
     @Test

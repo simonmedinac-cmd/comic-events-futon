@@ -8,7 +8,7 @@ Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) qu
 - ~14,850 números organizados en órdenes de lectura.
 - Para cada entrada, lista el orden de lectura completo como capítulos.
 - Al abrir un capítulo, busca y muestra las páginas del número en readcomicsonline.ru.
-- Filtra por editorial, género, tono y recepción.
+- Filtra por cuánto se puede leer de cada evento (completo: 90% o más; parcial: la mitad o más; escaso: menos de la mitad), década, editorial, género, personaje, recepción y tono. Puedes combinar varias opciones.
 - Ordena por popularidad, puntuación, año, nombre o cantidad de números.
 
 ## Instalar

@@ -31,6 +31,33 @@ data class ComicEvent(
             val lastYear = YEAR.findAll(dates).maxOfOrNull { it.value.toInt() } ?: year
             return year..maxOf(year + 1, lastYear)
         }
+
+    val decade: Int get() = year / 10 * 10
+
+    /** The reading order without the collected editions added after it. */
+    val issues: List<ReadingEntry> get() = readingOrder.filter { it.type != COLLECTION }
+
+    val isCollected: Boolean get() = readingOrder.any { it.type == COLLECTION }
+
+    val availability: Availability by lazy {
+        val share = issues.count { it.sitePath != null }.toDouble() / issues.size.coerceAtLeast(1)
+        when {
+            share >= 0.9 -> Availability.COMPLETE
+            share >= 0.5 -> Availability.PARTIAL
+            share > 0 -> Availability.SCARCE
+            isCollected -> Availability.COLLECTED
+            else -> Availability.NONE
+        }
+    }
+}
+
+/** How much of an event can be read on the site. */
+enum class Availability(val label: String) {
+    COMPLETE("completo"),
+    PARTIAL("parcial"),
+    SCARCE("escaso"),
+    COLLECTED("recopilación"),
+    NONE("nada"),
 }
 
 /** Entry type of an edition that collects the event; they come after its reading order. */
