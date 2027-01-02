@@ -18,16 +18,15 @@ class EventDataTest {
     @Test
     fun filterOptionsMatchTheData() {
         // Every option finds something, and its name is unique: Futon drops repeated names.
-        val options = buildFilterList(events).filterIsInstance<CategoryFilter>().flatMap { it.state }
+        val options = categories(events).flatMap { it.options }
         assertEquals(emptyList<String>(), options.filter { events.none(it.matches) }.map { it.name })
         assertEquals(options.size, options.distinctBy { it.name }.size)
     }
 
     private fun search(vararg names: String): List<ComicEvent> {
-        val filters = buildFilterList(events)
-        val options = filters.filterIsInstance<CategoryFilter>().flatMap { it.state }
-        for (name in names) options.first { it.name == name }.state = true
-        return applyFilters(events, filters)
+        val selected = categories(events).map { category -> category.options.filter { it.name in names } }
+        assertEquals(names.size, selected.sumOf { it.size })
+        return select(events, selected)
     }
 
     @Test

@@ -50,7 +50,6 @@ dependencies {
     compileOnly("io.reactivex:rxjava:1.3.8")
     compileOnly("org.jsoup:jsoup:1.17.2")
 
-    testImplementation("com.github.keiyoushi:extensions-lib:18a8e26be2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.jsoup:jsoup:1.17.2")

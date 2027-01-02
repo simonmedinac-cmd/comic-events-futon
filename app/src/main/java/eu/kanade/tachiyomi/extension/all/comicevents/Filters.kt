@@ -11,11 +11,16 @@ private const val MAX_CHARACTERS = 12
  * One option of a category, e.g. "Editorial: Marvel". Futon shows the options of every category in a single
  * alphabetical list without headings, so each one names its category.
  */
-class OptionFilter(category: String, option: String, val matches: (ComicEvent) -> Boolean) :
-    Filter.CheckBox("$category: $option")
+class Option(category: String, option: String, val matches: (ComicEvent) -> Boolean) {
+    val name = "$category: $option"
+}
 
-/** Options of the same category widen the search; different categories narrow it. */
-class CategoryFilter(name: String, options: List<OptionFilter>) : Filter.Group<OptionFilter>(name, options)
+class Category(val name: String, val options: List<Option>)
+
+private class OptionFilter(val option: Option) : Filter.CheckBox(option.name)
+
+private class CategoryFilter(category: Category) :
+    Filter.Group<OptionFilter>(category.name, category.options.map(::OptionFilter))
 
 private class SortOption(val name: String, val comparator: Comparator<ComicEvent>) {
     override fun toString() = "Orden: $name"
@@ -32,14 +37,16 @@ private val SORT_OPTIONS = arrayOf(
 
 private class SortFilter : Filter.Select<SortOption>("Orden", SORT_OPTIONS)
 
-fun buildFilterList(events: List<ComicEvent>): FilterList {
+fun buildFilterList(events: List<ComicEvent>) = FilterList(categories(events).map(::CategoryFilter) + SortFilter())
+
+fun categories(events: List<ComicEvent>): List<Category> {
     val publishers = events.groupingBy { it.publisher }.eachCount().filterValues { it >= MIN_PUBLISHER_EVENTS }.keys
     val genres = events.flatMap { it.genres }.distinct()
     val characters = events.flatMap { it.characters }.groupingBy { it }.eachCount()
         .entries.sortedByDescending { it.value }.take(MAX_CHARACTERS).map { it.key }
     val decades = events.map { it.decade }.distinct().sortedDescending()
 
-    return FilterList(
+    return listOf(
         category("Disponible", Availability.entries.map { it.label }) { event, label ->
             event.availability.label == label || (label == Availability.COLLECTED.label && event.isCollected)
         },
@@ -53,20 +60,21 @@ fun buildFilterList(events: List<ComicEvent>): FilterList {
             event.reception == reception
         },
         category("Tono", events.map { it.tone }.distinct().sorted()) { event, tone -> event.tone == tone },
-        SortFilter(),
     )
 }
 
 private const val OTHER = "otras"
 
 private fun category(name: String, options: List<String>, matches: (ComicEvent, String) -> Boolean) =
-    CategoryFilter(name, options.map { option -> OptionFilter(name, option) { matches(it, option) } })
+    Category(name, options.map { option -> Option(name, option) { matches(it, option) } })
 
 fun applyFilters(events: List<ComicEvent>, filters: FilterList): List<ComicEvent> {
     val selected = filters.filterIsInstance<CategoryFilter>()
-        .map { category -> category.state.filter { it.state } }
-        .filter { it.isNotEmpty() }
+        .map { category -> category.state.filter { it.state }.map { it.option } }
     val sort = filters.filterIsInstance<SortFilter>().firstOrNull()?.state ?: 0
-    return events.filter { event -> selected.all { options -> options.any { it.matches(event) } } }
-        .sortedWith(SORT_OPTIONS[sort].comparator)
+    return select(events, selected).sortedWith(SORT_OPTIONS[sort].comparator)
 }
+
+/** Options of the same category widen the search; different categories narrow it. */
+fun select(events: List<ComicEvent>, selected: List<List<Option>>): List<ComicEvent> =
+    events.filter { event -> selected.all { options -> options.isEmpty() || options.any { it.matches(event) } } }
