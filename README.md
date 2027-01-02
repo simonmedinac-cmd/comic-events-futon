@@ -8,7 +8,7 @@ Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) qu
 - ~14,850 números organizados en órdenes de lectura.
 - Para cada entrada, lista el orden de lectura completo como capítulos.
 - Al abrir un capítulo, busca y muestra las páginas del número en readcomicsonline.ru.
-- Filtra por editorial, género, tono y recepción.
+- Filtra por cuánto se puede leer de cada evento (completo: 90% o más; parcial: la mitad o más; escaso: menos de la mitad), década, editorial, género, personaje, recepción y tono. Puedes combinar varias opciones.
 - Ordena por popularidad, puntuación, año, nombre o cantidad de números.
 
 ## Instalar
@@ -54,7 +54,7 @@ Sin `KEYSTORE_FILE` (ruta relativa a `app/`) y `KEYSTORE_PASSWORD`, el APK sale 
 
 ## Actualizar los datos
 
-1. Ejecuta `python3 tools/import_data.py RUTA_A_COMIC_EVENTS_FINDER`. Lee `events.json`, `read-links.json` y `comic_catalog.sql` de [comic-events-finder](https://github.com/simonmedinac-cmd/comic-events-finder) y guarda en cada número su dirección exacta en el sitio.
+1. Ejecuta `python3 tools/import_data.py RUTA_A_COMIC_EVENTS_FINDER`. Lee `events.json`, `read-links.json` y `comic_catalog.sql` de [comic-events-finder](https://github.com/simonmedinac-cmd/comic-events-finder) y guarda en cada número su dirección exacta en el sitio. Si un título se llama distinto en el sitio, o un evento tiene una edición recopilada, anótalo en `tools/site_names.json`.
 2. Ejecuta `python3 tools/build_covers.py` para buscar las portadas de los eventos nuevos.
 3. Sube `versionCode` y `versionName` en `app/build.gradle.kts`.
 4. Lleva el cambio a `main`.
@@ -79,7 +79,7 @@ Los datos se sincronizan desde [comic-events-finder](https://github.com/simonmed
 
 ## Limitaciones
 
-- Solo 4.922 de los 14.850 números están en readcomicsonline.ru. Faltan sobre todo los de series antiguas.
+- Solo 5.225 de los 14.850 números están en readcomicsonline.ru. Faltan sobre todo los anteriores a 2016, porque el sitio casi no tiene series de antes de ese año. En 38 eventos se añade al final una edición que los recopila, marcada como "[Recopilación]".
 - Algunos eventos no tienen portada, sobre todo los de editoriales que no son Marvel ni DC.
 - Los datos no se actualizan solos.
 

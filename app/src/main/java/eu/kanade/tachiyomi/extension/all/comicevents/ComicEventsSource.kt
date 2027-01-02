@@ -269,12 +269,17 @@ class ComicEventsSource : HttpSource() {
         if (event.receptionNote != null) parts.add("  ${event.receptionNote}")
         if (event.score != null) parts.add("Score: ${event.score}")
         parts.add("Numeros: ${event.issueCount}")
-        val available = event.readingOrder.count { it.sitePath != null }
-        parts.add("Disponibles para leer: $available de ${event.readingOrder.size}")
+        val available = event.issues.count { it.sitePath != null }
+        parts.add("Disponible: ${event.availability.label} ($available de ${event.issues.size} números)")
+        val collections = event.readingOrder.filter { it.type == COLLECTION }
+        if (collections.isNotEmpty()) {
+            val title = collections.first().series
+            parts.add("Recopilación al final de la lista: $title (${collections.size} en total)")
+        }
         if (event.genres.isNotEmpty()) parts.add("Generos: ${event.genres.joinToString(", ")}")
         description = parts.joinToString("\n")
 
-        genre = (listOf(event.publisher, event.tone) + event.genres).joinToString(", ")
+        // No genres: Futon would offer them as filters, but under keys that never match the ones in the filter list.
         status = SManga.COMPLETED
 
         thumbnail_url = covers.optString(event.id.toString()).ifEmpty { null }

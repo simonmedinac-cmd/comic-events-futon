@@ -1,0 +1,201 @@
+{
+  "titles": {
+    "IVX": "Inhumans vs. X-Men",
+    "Buffy the Vampire Slayer: Hellmouth": "Buffy the Vampire Slayer/Angel: Hellmouth",
+    "Dark Crisis on Infinite Earths": "Dark Crisis",
+    "Justice League/Aquaman: Drowned Earth": "Justice League/Aquaman: Drowned Earth Special",
+    "Aquaman/Justice League: Drowned Earth": "Aquaman/Justice League: Drowned Earth Special",
+    "Divinity III: Shadowman & The Battle of New Stalingrad": "Divinity III: Shadowman and the Battle for New Stalingrad",
+    "Amazing Spider-Man: Venom Inc. Omega": "Amazing Spider-Man & Venom: Venom Inc. Omega",
+    "Teen Titans: The Lazarus Contract Special": "Teen Titans Annual: The Lazarus Contract Special",
+    "Venomverse: War Stories": "Edge of Venomverse: War Stories",
+    "Weapons of Mutant Destruction: Alpha": "Weapons of Mutant Destruction",
+    "Web of Venom: Unleashed": "Web of Venom: Venom Unleashed",
+    "Batman: Secret Files and Origins": "Batman Secret Files",
+    "Year of the Villain Special": "DC's Year of the Villain Special",
+    "King in Black: Wiccan and Hulkling": "King in Black: Wiccan and Hulking",
+    "King in Black: Iron Man/Doctor Doom": "King in Black: Iron Man/Doom",
+    "Red Hood: Outlaw": "Red Hood and the Outlaws",
+    "Batman Secret Files: Peacekeeper-01": "Batman Secret Files: Peacekeeper",
+    "Planet-Sized X-Men": "Planet-Size X-Men",
+    "Heroes Reborn: Hyperion & the Imperial Guard": "Heroes Reborn: Hyperion & The Imperial Squad",
+    "Dark Web (Dusk": "Dark Web",
+    "Dark Web Finale (Dawn": "Dark Web: Finale",
+    "Reckoning War: Trial of the Watcher": "Fantastic Four: Reckoning War - Trial of the Watcher",
+    "Hulk: Blood Hunt": "The Incredible Hulk: Blood Hunt",
+    "Resurgence: Eternal Warrior": "Eternal Warrior - Resurgence",
+    "Resurgence: X-O Manowar": "X-O Manowar: Resurgence",
+    "Resurgence: Bloodshot": "Bloodshot: Resurgence",
+    "DC K.O.: Red Hood vs. the Joker": "DC K.O.: The Joker vs. Red Hood",
+    "Unbeatable Squirrel Girl": "The Unbeatable Squirrel Girl Vol. 2"
+  },
+  "volumes": {
+    "Avengers|8": 2023,
+    "Thunderbolts|3": 2016,
+    "Iron Fist|5": 2017,
+    "Deadpool|6": 2018,
+    "Captain Marvel|10": 2019,
+    "Spider-Man|3": 2019,
+    "Green Lantern Corps|2": 2025,
+    "Captain America|8": 2015,
+    "Monsters Unleashed|2": 2017
+  },
+  "same_numbers": {
+    "The Walking Dead": "the-walking-dead-deluxe-2020"
+  },
+  "chapters": {
+    "Aquaman Rebirth": "dc-comics-rebirth/aquaman-rebirth",
+    "Batgirl and the Birds of Prey Rebirth": "dc-comics-rebirth/batgirl-and-the-birds-of-prey-rebirth",
+    "Batman Rebirth": "dc-comics-rebirth/batman-rebirth",
+    "Batman Beyond Rebirth": "dc-comics-rebirth/batman-beyond-rebirth",
+    "Blue Beetle Rebirth": "dc-comics-rebirth/blue-beetle-rebirth",
+    "Cyborg Rebirth": "dc-comics-rebirth/cyborg-rebirth",
+    "Deathstroke Rebirth": "dc-comics-rebirth/deathstroke-rebirth",
+    "Green Arrow Rebirth": "dc-comics-rebirth/green-arrow-rebirth",
+    "Green Lanterns Rebirth": "dc-comics-rebirth/green-lanterns-rebirth",
+    "Hal Jordan and the Green Lantern Corps Rebirth": "dc-comics-rebirth/hal-jordan-and-the-green-lantern-corps-rebirth",
+    "Justice League Rebirth": "dc-comics-rebirth/justice-league-rebirth",
+    "Nightwing Rebirth": "dc-comics-rebirth/nightwing-rebirth",
+    "Red Hood and the Outlaws Rebirth": "dc-comics-rebirth/red-hood-and-the-outlaws-rebirth",
+    "Suicide Squad Rebirth": "dc-comics-rebirth/suicide-squad-rebirth",
+    "Supergirl Rebirth": "dc-comics-rebirth/supergirl-rebirth",
+    "Superman Rebirth": "dc-comics-rebirth/superman-rebirth",
+    "Teen Titans Rebirth": "dc-comics-rebirth/teen-titans-rebirth",
+    "The Hellblazer Rebirth": "dc-comics-rebirth/the-hellblazer-rebirth",
+    "Titans Rebirth": "dc-comics-rebirth/titans-rebirth",
+    "Wonder Woman Rebirth": "dc-comics-rebirth/wonder-woman-rebirth",
+    "DC Universe: Rebirth Special": "dc-comics-rebirth/dc-universe-rebirth",
+    "Flash Rebirth": "dc-comics-rebirth/the-flash-rebirth",
+    "Justice League of America: The Atom Rebirth": "dc-comics-rebirth/justice-league-of-america-the-atom",
+    "Justice League of America: The Ray Rebirth": "dc-comics-rebirth/the-ray",
+    "Justice League of America: Killer Frost Rebirth": "dc-comics-rebirth/jla-killer-frost",
+    "Justice League of America Rebirth": "dc-comics-rebirth/justice-league-of-america",
+    "Batwoman Rebirth": "dc-comics-rebirth/batwoman",
+    "Super Sons||": "super-sons-2017/1",
+    "Batwoman|3|": "batwoman-2017/1",
+    "Justice League of America|4|": "justice-league-of-america-2017/1",
+    "Detective Comics||": "detective-comics-2016/934",
+    "Action Comics||": "action-comics-2016/957",
+    "Ms. Marvel Annual|3|1": "ms-marvel-annual/1",
+    "Secret Warps: Soldier Supreme Annual": "secret-warps-2019/Annual-1",
+    "Free Comic Book Day 2020 (Spider-Man/Venom)": "fcbd-2020-collection/Spider-Man%26amp%3BVenom",
+    "Free Comic Book Day 2022: Avengers/X-Men": "fcbd-2022-collection/Judgment%20Day",
+    "FCBD Dark Crisis Special Edition": "fcbd-2022-collection/Dark%20Crisis"
+  },
+  "collections": {
+    "Crisis on Infinite Earths|1985": [
+      "crisis-on-infinite-earths-omnibus-1985"
+    ],
+    "Armageddon 2001|1991": [
+      "armageddon-2001-omnibus-1991"
+    ],
+    "The Death of Superman|1992": [
+      "death-and-return-of-superman-omnibus-1992"
+    ],
+    "Batman: Knightfall|1993": [
+      "knightfall-omnibus-1993"
+    ],
+    "Zero Hour: Crisis in Time!|1994": [
+      "zero-hour-crisis-in-time-omnibus-1994"
+    ],
+    "Day of Judgment|1999": [
+      "day-of-judgement-omnibus-1999"
+    ],
+    "Infinite Crisis|2005": [
+      "Infinite-Crisis"
+    ],
+    "Sandman|1989": [
+      "the-sandman-the-deluxe-edition-2020"
+    ],
+    "Transmetropolitan|1997": [
+      "transmetropolitan-omnibus-20192021"
+    ],
+    "The Punisher MAX|2004": [
+      "punisher-max-the-complete-collection-20162017"
+    ],
+    "All-Star Superman|2005": [
+      "all-star-superman-deluxe-edition-2022"
+    ],
+    "Irredeemable|2009": [
+      "irredeemable-omnibus-2012"
+    ],
+    "Sweet Tooth|2009": [
+      "sweet-tooth-deluxe-edition-20152016"
+    ],
+    "War of Kings|2009": [
+      "war-of-kings-omnibus-2023"
+    ],
+    "Harbinger Wars|2013": [
+      "harbinger-wars-deluxe-edition-2014"
+    ],
+    "Infinity|2013": [
+      "infinity-tpb-2014"
+    ],
+    "Armor Hunters|2014": [
+      "armor-hunters-deluxe-edition-2015"
+    ],
+    "Book of Death|2015": [
+      "book-of-death-deluxe-edition-2016"
+    ],
+    "Convergence|2015": [
+      "convergence-tpb-2015"
+    ],
+    "Invincible|2003": [
+      "invincible-compendium-20112018"
+    ],
+    "Witchblade|1995": [
+      "witchblade-collected-edition-2020"
+    ],
+    "Old Man Logan|2008": [
+      "wolverine-old-man-logan-2011"
+    ],
+    "Planet Hulk|2006": [
+      "hulk-planet-hulk-2008"
+    ],
+    "The Vision|2015": [
+      "vision-directors-cut-2017"
+    ],
+    "The Dark Phoenix Saga|1980": [
+      "xmen-the-dark-phoenix-saga-2006"
+    ],
+    "Kraven's Last Hunt|1987": [
+      "spiderman-kravens-last-hunt-marvel-select-edition-2022"
+    ],
+    "Animal Man|1988": [
+      "animal-man-by-grant-morrison-2020"
+    ],
+    "Days of Future Present|1990": [
+      "xmen-days-of-future-present-2020"
+    ],
+    "Kings of Pain|1991": [
+      "xmen-kings-of-pain-2020"
+    ],
+    "Return of the Defenders|1992": [
+      "defenders-return-of-the-defenders-2020"
+    ],
+    "Legion Quest|1994": [
+      "xmen-legion-quest-2018"
+    ],
+    "Spawn/Batman|1994": [
+      "batmanspawn-the-classic-collection-2022"
+    ],
+    "Batman: Legacy|1996": [
+      "batman-legacy-2017"
+    ],
+    "Kingdom Come|1996": [
+      "kingdom-come-2019"
+    ],
+    "The Final Night|1996": [
+      "the-final-night-2021"
+    ],
+    "Identity Crisis|2004": [
+      "identity-crisis-2005"
+    ],
+    "The Boys|2006": [
+      "the-boys-20062012"
+    ],
+    "Fear Itself|2011": [
+      "fear-itself-2012"
+    ]
+  }
+}

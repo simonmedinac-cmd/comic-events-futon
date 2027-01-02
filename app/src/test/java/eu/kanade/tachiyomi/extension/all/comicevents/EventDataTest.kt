@@ -17,8 +17,37 @@ class EventDataTest {
 
     @Test
     fun filterOptionsMatchTheData() {
-        assertEquals(events.mapNotNull { it.reception }.toSet(), RECEPTIONS.toSet())
-        assertEquals(events.map { it.tone }.toSet(), TONES.toSet())
+        // Every option finds something, and its name is unique: Futon drops repeated names.
+        val options = categories(events).flatMap { it.options }
+        assertEquals(emptyList<String>(), options.filter { events.none(it.matches) }.map { it.name })
+        assertEquals(options.size, options.distinctBy { it.name }.size)
+    }
+
+    private fun search(vararg names: String): List<ComicEvent> {
+        val selected = categories(events).map { category -> category.options.filter { it.name in names } }
+        assertEquals(names.size, selected.sumOf { it.size })
+        return select(events, selected)
+    }
+
+    @Test
+    fun filtersCombine() {
+        val marvel = search("Editorial: Marvel").size
+        val dc = search("Editorial: DC").size
+        assertEquals(marvel + dc, search("Editorial: Marvel", "Editorial: DC").size)
+        val complete = search("Editorial: Marvel", "Disponible: completo")
+        assertEquals(true, complete.isNotEmpty() && complete.size < marvel)
+        assertEquals(true, complete.all { it.publisher == "Marvel" && it.availability == Availability.COMPLETE })
+        assertEquals(events.size, search().size)
+    }
+
+    @Test
+    fun availabilityLevels() {
+        fun level(name: String) = events.first { it.name == name }.availability
+        assertEquals(Availability.COMPLETE, level("Avengers: Armageddon"))
+        assertEquals(Availability.PARTIAL, level("Empyre"))
+        assertEquals(Availability.SCARCE, level("Savage Dragon"))
+        assertEquals(Availability.COLLECTED, level("Batman: Knightfall"))
+        assertEquals(Availability.NONE, level("Preacher"))
     }
 
     @Test
@@ -36,5 +65,20 @@ class EventDataTest {
         assertEquals("the-amazing-spiderman-2022/43", path("Gang War", "Amazing Spider-Man", "43"))
         // The 2014 issue is not on the site; the one from the 2016 run is another comic.
         assertEquals(null, path("Batman: Endgame", "Batman", "37"))
+        // Uploaded again under another number, and filed under another title.
+        assertEquals("batman-2016/138.1", path("Gotham War", "Batman", "138"))
+        assertEquals("batmanshadow-2017/1", path("Batman/The Shadow", "Batman/The Shadow", "1"))
+        assertEquals("the-walking-dead-deluxe-2020/1", path("The Walking Dead", "The Walking Dead", "1"))
+    }
+
+    @Test
+    fun collectionsComeLastAndCanBeRead() {
+        val knightfall = events.first { it.name == "Batman: Knightfall" }.readingOrder
+        assertEquals("[Recopilación] KnightFall Omnibus #1", knightfall.first { it.type == COLLECTION }.displayName)
+        assertEquals("[Recopilación] KnightFall Omnibus #86", knightfall.last().displayName)
+        for (event in events) {
+            val collections = event.readingOrder.dropWhile { it.type != COLLECTION }
+            assertEquals(event.name, true, collections.all { it.type == COLLECTION && it.sitePath != null })
+        }
     }
 }
