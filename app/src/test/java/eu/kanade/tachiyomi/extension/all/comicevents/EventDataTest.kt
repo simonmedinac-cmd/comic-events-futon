@@ -45,9 +45,9 @@ class EventDataTest {
         fun level(name: String) = events.first { it.name == name }.availability
         assertEquals(Availability.COMPLETE, level("Avengers: Armageddon"))
         assertEquals(Availability.PARTIAL, level("Empyre"))
-        assertEquals(Availability.SCARCE, level("Savage Dragon"))
-        assertEquals(Availability.COLLECTED, level("Batman: Knightfall"))
-        assertEquals(Availability.NONE, level("Preacher"))
+        assertEquals(Availability.SCARCE, level("The Darkness"))
+        assertEquals(Availability.COLLECTED, level("The Dark Phoenix Saga"))
+        assertEquals(Availability.NONE, level("Cerebus"))
     }
 
     @Test
@@ -63,8 +63,10 @@ class EventDataTest {
         fun path(event: String, series: String, number: String) = events.first { it.name == event }
             .readingOrder.first { it.series == series && it.number == number }.sitePath
         assertEquals("the-amazing-spiderman-2022/43", path("Gang War", "Amazing Spider-Man", "43"))
-        // The 2014 issue is not on the site; the one from the 2016 run is another comic.
-        assertEquals(null, path("Batman: Endgame", "Batman", "37"))
+        // Not on readcomicsonline.ru, but xoxocomic.com carries the 2011 run: never another run's #37.
+        assertEquals("xoxo:batman-2011/issue-37", path("Batman: Endgame", "Batman", "37"))
+        // The site titles the classic run "The Amazing Spider Man 1963": the bare year is not a name.
+        assertEquals("xoxo:the-amazing-spider-man-1963/issue-293", path("Kraven's Last Hunt", "Amazing Spider-Man", "293"))
         // Uploaded again under another number, and filed under another title.
         assertEquals("batman-2016/138.1", path("Gotham War", "Batman", "138"))
         assertEquals("batmanshadow-2017/1", path("Batman/The Shadow", "Batman/The Shadow", "1"))
