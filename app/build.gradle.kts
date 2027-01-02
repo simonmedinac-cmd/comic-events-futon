@@ -11,8 +11,8 @@ android {
         applicationId = "eu.kanade.tachiyomi.extension.all.comicevents"
         minSdk = 21
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.5.5"
+        versionCode = 15
+        versionName = "1.5.6"
     }
 
     // Without KEYSTORE_FILE (pull requests, local builds) the release APK is left unsigned.
