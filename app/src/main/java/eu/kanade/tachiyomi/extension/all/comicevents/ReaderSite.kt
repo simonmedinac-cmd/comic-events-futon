@@ -1,18 +1,25 @@
 package eu.kanade.tachiyomi.extension.all.comicevents
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
 private const val SEARCH_RESULT_SELECTOR = "div a[href*=/comic/]:has(img)"
 private const val NEXT_PAGE_SELECTOR = "a[rel=next]"
-private const val PAGE_IMAGE_SELECTOR = "#reader-all img"
+private const val PAGE_IMAGE_SELECTOR = "#reader-all img, #all img"
 
 /** Preludes may come from a run that ended shortly before the event. */
 private const val MAX_YEARS_SINCE_END = 3
 
-private val YEARS_SUFFIX = Regex("""\((\d{4})\s*(-?)\s*(\d{4})?\s*-?\s*\)\s*$""")
+/** Also matches titles with more notes, such as "Action Comics (2011-2016) (New 52)". */
+private val YEARS_SUFFIX = Regex("""\((\d{4})\s*(-?)\s*(\d{4})?\s*-?\s*\).*$""")
 private val APOSTROPHES = Regex("['’]")
 private val NOT_ALPHANUMERIC = Regex("[^a-z0-9]+")
+
+/** Page images inside scripts or attributes, possibly with JSON-escaped slashes. Covers live in another folder. */
+private val PAGE_IMAGE_URL =
+    Regex("""[^"'\s(),;&<>]*/chapters/[^"'\s(),;&<>]+\.(?:jpe?g|png|webp|gif|avif)""", RegexOption.IGNORE_CASE)
+
 private val LAZY_IMAGE_ATTRIBUTES = listOf("data-background-image", "data-cfsrc", "data-lazy-src", "data-src", "src")
 
 /** A comic as listed by the site, e.g. "Batman (2016-)", "Infinity Gauntlet (1991-1992)" or "2000 AD". */
@@ -45,9 +52,26 @@ fun parseSearchResults(document: Document): List<SiteComic> = document.select(SE
 
 fun hasNextPage(document: Document): Boolean = document.selectFirst(NEXT_PAGE_SELECTOR) != null
 
-fun parsePageImages(document: Document): List<String> = document.select(PAGE_IMAGE_SELECTOR)
-    .map(::imageUrl)
-    .filter { it.isNotEmpty() }
+fun parsePageImages(document: Document): List<String> {
+    val images = document.select(PAGE_IMAGE_SELECTOR).map(::imageUrl).filter { it.isNotEmpty() }
+    if (images.isNotEmpty()) return images
+    val base = document.location().toHttpUrlOrNull() ?: return emptyList()
+    return PAGE_IMAGE_URL.findAll(document.html().replace("\\/", "/"))
+        .mapNotNull { base.resolve(it.value)?.toString() }
+        .distinct()
+        .toList()
+}
+
+/** What the page looks like, for the error shown when no images are found in it. */
+fun describePage(document: Document): String {
+    val ids = document.select("[id]").map { it.id() }.distinct().take(15)
+    val images = document.select("img").map { image ->
+        image.attributes().filter { "src" in it.key || "data" in it.key }
+            .joinToString(" ") { "${it.key}=${it.value.take(90)}" }
+    }
+    return "Título: ${document.title()}\nIds: ${ids.joinToString()}\n" +
+        "Imágenes (${images.size}): ${images.takeLast(4).joinToString(" | ")}"
+}
 
 private fun imageUrl(image: Element): String {
     val attribute = LAZY_IMAGE_ATTRIBUTES.firstOrNull { image.attr(it).isNotBlank() } ?: return ""

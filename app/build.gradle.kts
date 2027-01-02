@@ -11,8 +11,8 @@ android {
         applicationId = "eu.kanade.tachiyomi.extension.all.comicevents"
         minSdk = 21
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.6"
+        versionCode = 7
+        versionName = "1.4.7"
     }
 
     // Without KEYSTORE_FILE (pull requests, local builds) the release APK is left unsigned.
@@ -53,4 +53,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.jsoup:jsoup:1.17.2")
+    testImplementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
