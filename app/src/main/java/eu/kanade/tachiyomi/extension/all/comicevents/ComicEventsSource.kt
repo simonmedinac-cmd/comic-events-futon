@@ -9,7 +9,6 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -65,14 +64,22 @@ class ComicEventsSource : HttpSource() {
                     // Every xoxocomic.com page carries <meta name="referrer" content="no-referrer">, so the
                     // browser asks for the image with no Referer at all, and the site turns away a request
                     // that brings one. Ask the way that page's own <img> does.
-                    isSiteImage(request.url) -> request.newBuilder()
+                    isXoxoImage(request.url) -> request.newBuilder()
                         .removeHeader("Referer")
                         .header("Accept", IMAGE_ACCEPT)
                         .header("Sec-Fetch-Dest", "image")
                         .header("Sec-Fetch-Mode", "no-cors")
                         .header("Sec-Fetch-Site", "same-origin")
                         .build()
-                    else -> withReferer(request)
+                    // Everything else names the site's own root, which is what readcomicsonline.ru wants.
+                    else -> {
+                        val referer = "https://${request.url.host}/"
+                        if (request.header("Referer") == referer) {
+                            request
+                        } else {
+                            request.newBuilder().header("Referer", referer).build()
+                        }
+                    }
                 },
             )
         }
@@ -80,8 +87,11 @@ class ComicEventsSource : HttpSource() {
         // going by the status alone fails every page. Keiyoushi's own XoxoComics extension rewrites the same
         // way. The content type is the guard: a real block page is HTML and still fails, as it should.
         .addNetworkInterceptor { chain ->
-            val response = chain.proceed(chain.request())
-            if (response.code in 400..499 && response.header("Content-Type").orEmpty().startsWith("image/")) {
+            val request = chain.request()
+            val response = chain.proceed(request)
+            if (response.code in 400..499 && request.url.host.endsWith(XOXO_HOST) &&
+                response.header("Content-Type").orEmpty().startsWith("image/")
+            ) {
                 response.newBuilder().code(200).message("OK").build()
             } else {
                 response
@@ -89,20 +99,8 @@ class ComicEventsSource : HttpSource() {
         }
         .build()
 
-    private fun isSiteImage(url: HttpUrl): Boolean =
+    private fun isXoxoImage(url: HttpUrl): Boolean =
         url.host.endsWith(XOXO_HOST) && IMAGE_PATH.containsMatchIn(url.encodedPath)
-
-    /** readcomicsonline.ru wants to be told where the request came from; only xoxocomic.com refuses it. */
-    private fun withReferer(request: Request): Request {
-        val page = imagePages[request.url.toString()]
-        val referer = request.header("Referer")?.toHttpUrlOrNull()
-        return when {
-            // A cover Futon fetches by itself, so it never went through imageRequest.
-            page != null -> request.newBuilder().header("Referer", page).build()
-            referer?.host == request.url.host -> request
-            else -> request.newBuilder().header("Referer", "https://${request.url.host}/").build()
-        }
-    }
 
     private val events: List<ComicEvent> by lazy {
         EventParser.parse(readAsset("events.json")).filter { it.readingOrder.isNotEmpty() }
@@ -112,7 +110,6 @@ class ComicEventsSource : HttpSource() {
     private val eventsByYear by lazy { events.sortedByDescending { it.year } }
     private val covers by lazy { JSONObject(readAsset("covers.json")) }
     private val firstPageCovers = ConcurrentHashMap<Int, String>()
-    private val imagePages = ConcurrentHashMap<String, String>()
 
     /** First year each numbered volume shows up, which is close to the year it started. */
     private val volumeYears: Map<Pair<String, String>, Int> by lazy {
@@ -196,7 +193,6 @@ class ComicEventsSource : HttpSource() {
         val image = runCatching {
             parsePageImages(client.newCall(siteRequest(pageUrl)).execute().toDocument()).firstOrNull()
         }.getOrNull() ?: return null // Cloudflare, or the issue moved: the placeholder is better than a crash.
-        imagePages[image] = pageUrl.toString()
         firstPageCovers[event.id] = image
         return image
     }
@@ -274,14 +270,6 @@ class ComicEventsSource : HttpSource() {
 
     override fun imageUrlParse(response: Response): String = throw UnsupportedOperationException()
 
-    // Page images are served by a route that checks where the request came from. A browser names the page the
-    // image sits on, not the site root, and xoxocomic.com answers 403 to anything else.
-    override fun imageRequest(page: Page): Request {
-        val image = checkNotNull(page.imageUrl) { "Page without an image" }
-        val referer = page.url.ifEmpty { "https://${image.toHttpUrl().host}/" }
-        return Request.Builder().url(image).headers(headers.newBuilder().set("Referer", referer).build()).build()
-    }
-
     /** On xoxocomic.com "/all" puts every page of the issue on one screen. */
     private fun issuePathUrl(sitePath: String): HttpUrl = when {
         sitePath.startsWith(XOXO_PREFIX) ->
@@ -298,7 +286,7 @@ class ComicEventsSource : HttpSource() {
         val document = response.toDocument()
         val images = parsePageImages(document)
         if (images.isEmpty()) throw IOException("No pages found at $url\n${describePage(document)}")
-        return images.mapIndexed { index, image -> Page(index, url = url.toString(), imageUrl = image) }
+        return images.mapIndexed { index, image -> Page(index, imageUrl = image) }
     }
 
     private fun findComic(request: Request, firstResults: Document, run: SeriesRun): SiteComic {
