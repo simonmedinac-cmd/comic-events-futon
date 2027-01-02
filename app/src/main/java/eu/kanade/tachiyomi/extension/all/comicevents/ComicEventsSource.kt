@@ -33,6 +33,11 @@ private val IMAGE_PATH = Regex("""\.(?:jpe?g|png|webp|gif|avif)$""", RegexOption
 /** What a browser accepts when it is an <img> asking, not a document. */
 private const val IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
+/** Headers worth naming in an error: what the request carried, and what the refusal came back with. */
+private val SHOWN_REQUEST_HEADERS = listOf("Referer", "User-Agent", "Accept")
+private val SHOWN_RESPONSE_HEADERS =
+    listOf("Server", "Content-Type", "Content-Length", "CF-Ray", "cf-mitigated", "Location")
+
 /** Between facts that share a line of the description. */
 private const val SEPARATOR = " \u00b7 "
 
@@ -89,12 +94,20 @@ class ComicEventsSource : HttpSource() {
         .addNetworkInterceptor { chain ->
             val request = chain.request()
             val response = chain.proceed(request)
-            if (response.code in 400..499 && request.url.host.endsWith(XOXO_HOST) &&
-                response.header("Content-Type").orEmpty().startsWith("image/")
-            ) {
-                response.newBuilder().code(200).message("OK").build()
-            } else {
-                response
+            when {
+                // Only an outright failure: a redirect is the chain's business, not ours.
+                response.code < 400 -> response
+                request.url.host.endsWith(XOXO_HOST) && response.code < 500 &&
+                    response.header("Content-Type").orEmpty().startsWith("image/") ->
+                    response.newBuilder().code(200).message("OK").build()
+                // The reader would otherwise report a bare status, which never said whether the refusal came
+                // from Cloudflare, from hotlink protection, or from the issue simply being gone.
+                IMAGE_PATH.containsMatchIn(request.url.encodedPath) -> {
+                    val detail = describe(response)
+                    response.close()
+                    throw IOException(detail)
+                }
+                else -> response
             }
         }
         .build()
@@ -328,8 +341,24 @@ class ComicEventsSource : HttpSource() {
         .headers(headers.newBuilder().set("Referer", "https://${url.host}/").build())
         .build()
 
+    /**
+     * What was asked and what came back, for the message the reader shows. Server and CF-Ray tell a Cloudflare
+     * block from an ordinary refusal; the headers sent say which of them the request actually carried, and the
+     * cookie names say whether the clearance from the captcha was sent along. No cookie value is included.
+     */
+    private fun describe(response: Response): String {
+        val request = response.request
+        val sent = SHOWN_REQUEST_HEADERS.joinToString(" ") { "$it=${request.header(it)?.take(80) ?: "-"}" }
+        val got = SHOWN_RESPONSE_HEADERS.joinToString(" ") { "$it=${response.header(it)?.take(80) ?: "-"}" }
+        val cookies = request.header("Cookie").orEmpty()
+            .split(";").mapNotNull { it.substringBefore("=").trim().ifEmpty { null } }
+        return "HTTP ${response.code} ${request.url}\n" +
+            "sent: $sent cookies=[${cookies.joinToString()}]\n" +
+            "got: $got"
+    }
+
     private fun Response.toDocument(): Document = use {
-        if (!isSuccessful) throw IOException("HTTP $code: ${request.url}")
+        if (!isSuccessful) throw IOException(describe(this))
         Jsoup.parse(body?.string().orEmpty(), request.url.toString())
     }
 
