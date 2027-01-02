@@ -1,13 +1,13 @@
 # Comic Events — Extensión para Futon
 
-Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) que muestra eventos y series de cómics (Marvel, DC, Image, etc.) con su orden de lectura. Los números se leen desde [readcomicsonline.ru](https://readcomicsonline.ru).
+Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) que muestra eventos y series de cómics (Marvel, DC, Image, etc.) con su orden de lectura. Los números se leen desde [readcomicsonline.ru](https://readcomicsonline.ru) y, cuando solo están allí, desde [xoxocomic.com](https://xoxocomic.com).
 
 ## Qué hace
 
 - Muestra 686 entradas navegables: 580 eventos/crossovers y 106 series populares.
 - ~14,850 números organizados en órdenes de lectura.
 - Para cada entrada, lista el orden de lectura completo como capítulos.
-- Al abrir un capítulo, busca y muestra las páginas del número en readcomicsonline.ru.
+- Al abrir un capítulo, busca y muestra las páginas del número en readcomicsonline.ru o xoxocomic.com.
 - Filtra por cuánto se puede leer de cada evento (completo: 90% o más; parcial: la mitad o más; escaso: menos de la mitad), década, editorial, género, personaje, recepción y tono. Puedes combinar varias opciones.
 - Ordena por popularidad, puntuación, año, nombre o cantidad de números.
 
@@ -21,7 +21,7 @@ Extensión de Tachiyomi/Mihon para [Futon](https://github.com/AppFuton/Futon) qu
 
 2. Busca "Comic Events" (idioma: inglés) en la lista de extensiones e instálala.
 
-La primera vez que abras un número, Futon puede pedir que resuelvas el captcha de Cloudflare de readcomicsonline.ru: toca **Continuar**, complétalo y vuelve al capítulo.
+La primera vez que abras un número de cada sitio, Futon puede pedir que resuelvas el captcha de Cloudflare (readcomicsonline.ru y xoxocomic.com lo piden por separado): toca **Continuar**, complétalo y vuelve al capítulo.
 
 ## Construir
 
@@ -79,7 +79,7 @@ Los datos se sincronizan desde [comic-events-finder](https://github.com/simonmed
 
 ## Limitaciones
 
-- Solo 5.225 de los 14.850 números están en readcomicsonline.ru. Faltan sobre todo los anteriores a 2016, porque el sitio casi no tiene series de antes de ese año. En 38 eventos se añade al final una edición que los recopila, marcada como "[Recopilación]".
+- 12.703 de los 14.850 números están en los sitios: 5.225 en readcomicsonline.ru y el resto en xoxocomic.com, que cubre las series anteriores a 2016. En 38 eventos se añade al final una edición que los recopila, marcada como "[Recopilación]".
 - Algunos eventos no tienen portada, sobre todo los de editoriales que no son Marvel ni DC.
 - Los datos no se actualizan solos.
 

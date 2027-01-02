@@ -6,7 +6,9 @@ import org.jsoup.nodes.Element
 
 private const val SEARCH_RESULT_SELECTOR = "div a[href*=/comic/]:has(img)"
 private const val NEXT_PAGE_SELECTOR = "a[rel=next]"
-private const val PAGE_IMAGE_SELECTOR = "#reader-all img, #all img"
+
+/** "#reader-all"/"#all" hold readcomicsonline.ru's pages; ".page-chapter" xoxocomic.com's. */
+private const val PAGE_IMAGE_SELECTOR = "#reader-all img, #all img, .page-chapter img"
 
 /** Preludes may come from a run that ended shortly before the event. */
 private const val MAX_YEARS_SINCE_END = 3
@@ -20,7 +22,9 @@ private val NOT_ALPHANUMERIC = Regex("[^a-z0-9]+")
 private val PAGE_IMAGE_URL =
     Regex("""[^"'\s(),;&<>]*/chapters/[^"'\s(),;&<>]+\.(?:jpe?g|png|webp|gif|avif)""", RegexOption.IGNORE_CASE)
 
-private val LAZY_IMAGE_ATTRIBUTES = listOf("data-background-image", "data-cfsrc", "data-lazy-src", "data-src", "src")
+// xoxocomic.com lazy-loads its pages through data-original; src then holds a placeholder.
+private val LAZY_IMAGE_ATTRIBUTES =
+    listOf("data-original", "data-background-image", "data-cfsrc", "data-lazy-src", "data-src", "src")
 
 /** A comic as listed by the site, e.g. "Batman (2016-)", "Infinity Gauntlet (1991-1992)" or "2000 AD". */
 data class SiteComic(val title: String, val slug: String) {

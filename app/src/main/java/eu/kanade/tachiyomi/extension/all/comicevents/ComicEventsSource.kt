@@ -21,6 +21,10 @@ import java.util.concurrent.ConcurrentHashMap
 private const val PAGE_SIZE = 20
 private const val MAX_SEARCH_PAGES = 8
 
+/** Issues imported from xoxocomic.com carry this prefix in their sitePath. */
+private const val XOXO_PREFIX = "xoxo:"
+private const val XOXO_BASE_URL = "https://xoxocomic.com"
+
 class ComicEventsSource : HttpSource() {
 
     override val name = "Comic Events"
@@ -164,7 +168,7 @@ class ComicEventsSource : HttpSource() {
         val target = issueTarget(chapter)
         val slug = slugCache[target.run]
         val url = when {
-            target.sitePath != null -> "$baseUrl/comic/${target.sitePath}".toHttpUrl()
+            target.sitePath != null -> issuePathUrl(target.sitePath)
             slug != null -> issueUrl(slug, target.number)
             // Not there at the last import, but it may have been added since.
             else -> searchUrl(searchQueries(target.run).first(), 1)
@@ -184,11 +188,18 @@ class ComicEventsSource : HttpSource() {
 
     override fun imageUrlParse(response: Response): String = throw UnsupportedOperationException()
 
+    /** On xoxocomic.com "/all" puts every page of the issue on one screen. */
+    private fun issuePathUrl(sitePath: String): HttpUrl = when {
+        sitePath.startsWith(XOXO_PREFIX) ->
+            "$XOXO_BASE_URL/comic/${sitePath.removePrefix(XOXO_PREFIX)}/all".toHttpUrl()
+        else -> "$baseUrl/comic/$sitePath".toHttpUrl()
+    }
+
     private fun parseIssue(response: Response): List<Page> {
         val url = response.request.url
         if (response.code == 404) {
             response.close()
-            throw IOException("Este número no está en readcomicsonline.ru: $url")
+            throw IOException("Este número no está en ${url.host}: $url")
         }
         val document = response.toDocument()
         val images = parsePageImages(document)
@@ -230,7 +241,10 @@ class ComicEventsSource : HttpSource() {
         .addPathSegment(number)
         .build()
 
-    private fun siteRequest(url: HttpUrl): Request = Request.Builder().url(url).headers(headers).build()
+    // The Referer follows the target site: xoxocomic.com rejects requests that name another one.
+    private fun siteRequest(url: HttpUrl): Request = Request.Builder().url(url)
+        .headers(headers.newBuilder().set("Referer", "https://${url.host}/").build())
+        .build()
 
     private fun Response.toDocument(): Document = use {
         if (!isSuccessful) throw IOException("HTTP $code: ${request.url}")
