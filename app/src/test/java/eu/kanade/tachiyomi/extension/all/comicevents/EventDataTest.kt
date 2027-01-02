@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.comicevents
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,16 @@ class EventDataTest {
     fun bundledEventsParse() {
         assertTrue(events.size > 600)
         assertEquals(events.size, events.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun coversOnlyPromiseEventsThatCanBeRead() {
+        val covers = JSONObject(File("src/main/assets/covers.json").readText())
+        // A cover tells the reader there is a comic behind it, so an event with nothing to open carries none.
+        val empty = events.filter { event -> event.readingOrder.none { it.sitePath != null } }
+        assertEquals(emptyList<String>(), empty.filter { covers.has("${it.id}") }.map { it.name })
+        val ids = events.map { "${it.id}" }.toSet()
+        assertEquals(emptyList<String>(), covers.keys().asSequence().filterNot { it in ids }.toList())
     }
 
     @Test
