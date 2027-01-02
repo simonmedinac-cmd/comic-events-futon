@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
@@ -40,6 +41,17 @@ class ComicEventsSource : HttpSource() {
     override fun headersBuilder(): Headers.Builder =
         super.headersBuilder().removeAll("User-Agent").add("Referer", "$baseUrl/")
 
+    // Futon fetches covers and page images itself, with the headers above, which name readcomicsonline.ru.
+    // xoxocomic.com turns away a request that names another site, so each one leaves with its own host's Referer.
+    override val client: OkHttpClient = network.client.newBuilder()
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val referer = "https://${request.url.host}/"
+            val sameSite = request.header("Referer") == referer
+            chain.proceed(if (sameSite) request else request.newBuilder().header("Referer", referer).build())
+        }
+        .build()
+
     private val events: List<ComicEvent> by lazy {
         EventParser.parse(readAsset("events.json")).filter { it.readingOrder.isNotEmpty() }
     }
@@ -47,6 +59,7 @@ class ComicEventsSource : HttpSource() {
     private val eventsByPopularity by lazy { events.sortedByDescending { it.popularity ?: 0 } }
     private val eventsByYear by lazy { events.sortedByDescending { it.year } }
     private val covers by lazy { JSONObject(readAsset("covers.json")) }
+    private val firstPageCovers = ConcurrentHashMap<Int, String>()
 
     /** First year each numbered volume shows up, which is close to the year it started. */
     private val volumeYears: Map<Pair<String, String>, Int> by lazy {
@@ -112,7 +125,25 @@ class ComicEventsSource : HttpSource() {
     // Manga details
 
     override fun fetchMangaDetails(manga: SManga): Observable<SManga> = Observable.fromCallable {
-        eventToManga(findEvent(manga)).apply { initialized = true }
+        val event = findEvent(manga)
+        eventToManga(event).apply {
+            if (thumbnail_url == null) thumbnail_url = firstPageCover(event)
+            initialized = true
+        }
+    }
+
+    /**
+     * Events no wiki had a cover for. An issue's first page is its cover, so the first issue the reader can open
+     * stands in for the event. Only here, never in eventToManga: the browse grid would fetch twenty at once.
+     */
+    private fun firstPageCover(event: ComicEvent): String? {
+        firstPageCovers[event.id]?.let { return it }
+        val path = event.readingOrder.firstNotNullOfOrNull { it.sitePath } ?: return null
+        val image = runCatching {
+            parsePageImages(client.newCall(siteRequest(issuePathUrl(path))).execute().toDocument()).firstOrNull()
+        }.getOrNull() ?: return null // Cloudflare, or the issue moved: the placeholder is better than a crash.
+        firstPageCovers[event.id] = image
+        return image
     }
 
     // Only used for "open in browser": the event has no page on the reader site.
