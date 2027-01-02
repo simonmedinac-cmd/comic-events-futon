@@ -7,12 +7,19 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
-import okhttp3.OkHttpClient
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.Response
+import org.json.JSONObject
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import rx.Observable
-import java.net.URLEncoder
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+private const val PAGE_SIZE = 20
+private const val MAX_SEARCH_PAGES = 8
 
 class ComicEventsSource : HttpSource() {
 
@@ -21,35 +28,43 @@ class ComicEventsSource : HttpSource() {
     override val lang = "en"
     override val supportsLatest = true
 
-    // Pinned so the source id never changes when name/lang are edited.
-    // Must stay in sync with the "id" field in index.min.json.
+    // Pinned: Futon finds the source by this id, so it must not change when name or lang do.
     override val id: Long = 7654321098765432L
 
-    override val client: OkHttpClient = network.client
-
-    override fun headersBuilder(): Headers.Builder = Headers.Builder()
-        .add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-        .add("Referer", "$baseUrl/")
-        .add("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
-        .add("Accept-Language", "en-US,en;q=0.5")
-
-    private val pageSize = 20
+    // The host's User-Agent is kept because Cloudflare ties its clearance to the one that solved the captcha.
+    override fun headersBuilder(): Headers.Builder = super.headersBuilder().add("Referer", "$baseUrl/")
 
     private val events: List<ComicEvent> by lazy {
-        val stream = javaClass.getResourceAsStream("/assets/events.json")
-            ?: javaClass.classLoader!!.getResourceAsStream("assets/events.json")!!
-        val json = stream.bufferedReader().use { it.readText() }
-        EventParser.parse(json)
+        EventParser.parse(readAsset("events.json")).filter { it.readingOrder.isNotEmpty() }
+    }
+    private val eventsById by lazy { events.associateBy { it.id } }
+    private val eventsByPopularity by lazy { events.sortedByDescending { it.popularity ?: 0 } }
+    private val eventsByYear by lazy { events.sortedByDescending { it.year } }
+    private val covers by lazy { JSONObject(readAsset("covers.json")) }
+
+    /** First year each numbered volume shows up, which is close to the year it started. */
+    private val volumeYears: Map<Pair<String, String>, Int> by lazy {
+        val years = HashMap<Pair<String, String>, Int>()
+        for (event in events) {
+            for (entry in event.readingOrder) {
+                if (entry.volume.isEmpty()) continue
+                val key = entry.series to entry.volume
+                years[key] = minOf(years[key] ?: event.year, event.year)
+            }
+        }
+        years
     }
 
-    private val slugCache = mutableMapOf<String, String?>()
+    private val slugCache = ConcurrentHashMap<SeriesRun, String>()
+
+    private data class SeriesRun(val series: String, val years: IntRange)
+
+    private class IssueTarget(val run: SeriesRun, val number: String)
 
     // Popular (by popularity)
 
     override fun fetchPopularManga(page: Int): Observable<MangasPage> {
-        val sorted = events.filter { it.readingOrder.isNotEmpty() }
-            .sortedByDescending { it.popularity ?: 0 }
-        return Observable.just(paginateEvents(sorted, page))
+        return Observable.just(paginateEvents(eventsByPopularity, page))
     }
 
     override fun popularMangaRequest(page: Int): Request = throw UnsupportedOperationException()
@@ -58,9 +73,7 @@ class ComicEventsSource : HttpSource() {
     // Latest (by year desc)
 
     override fun fetchLatestUpdates(page: Int): Observable<MangasPage> {
-        val sorted = events.filter { it.readingOrder.isNotEmpty() }
-            .sortedByDescending { it.year }
-        return Observable.just(paginateEvents(sorted, page))
+        return Observable.just(paginateEvents(eventsByYear, page))
     }
 
     override fun latestUpdatesRequest(page: Int): Request = throw UnsupportedOperationException()
@@ -69,7 +82,7 @@ class ComicEventsSource : HttpSource() {
     // Search
 
     override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
-        var filtered = events.filter { it.readingOrder.isNotEmpty() }
+        var filtered = events
 
         if (query.isNotBlank()) {
             val q = query.lowercase()
@@ -92,147 +105,141 @@ class ComicEventsSource : HttpSource() {
 
     // Manga details
 
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> {
-        val eventId = manga.url.removePrefix("/event/").toIntOrNull()
-            ?: return Observable.just(manga)
-        val event = events.find { it.id == eventId }
-            ?: return Observable.just(manga)
-        return Observable.just(eventToManga(event).apply { initialized = true })
+    override fun fetchMangaDetails(manga: SManga): Observable<SManga> = Observable.fromCallable {
+        eventToManga(findEvent(manga)).apply { initialized = true }
     }
 
-    override fun mangaDetailsRequest(manga: SManga): Request = throw UnsupportedOperationException()
+    // Only used for "open in browser": the event has no page on the reader site.
+    override fun mangaDetailsRequest(manga: SManga): Request =
+        siteRequest((findEvent(manga).sources.firstOrNull()?.second ?: baseUrl).toHttpUrl())
+
     override fun mangaDetailsParse(response: Response): SManga = throw UnsupportedOperationException()
+
+    private fun findEvent(manga: SManga): ComicEvent {
+        val id = manga.url.removePrefix("/event/").toIntOrNull()
+        return eventsById[id] ?: throw IOException("Este evento ya no está en Comic Events")
+    }
 
     // Chapter list (reading order)
 
-    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> {
-        val eventId = manga.url.removePrefix("/event/").toIntOrNull()
-            ?: return Observable.just(emptyList())
-        val event = events.find { it.id == eventId }
-            ?: return Observable.just(emptyList())
-
-        val chapters = event.readingOrder.mapIndexed { index, entry ->
+    override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> = Observable.fromCallable {
+        val event = findEvent(manga)
+        event.readingOrder.mapIndexed { index, entry ->
             SChapter.create().apply {
-                val slug = seriesSlug(entry.series, entry.volume)
-                url = "/read/$slug/${entry.number}/${event.id}/$index"
+                url = "/read/${issueKey(entry)}/${event.id}/$index"
                 name = "${index + 1}. ${entry.displayName}"
                 chapter_number = (index + 1).toFloat()
             }
         }
-
-        return Observable.just(chapters)
     }
 
     override fun chapterListRequest(manga: SManga): Request = throw UnsupportedOperationException()
     override fun chapterListParse(response: Response): List<SChapter> = throw UnsupportedOperationException()
 
-    // Page list (from readcomicsonline.ru)
+    private fun issueKey(entry: ReadingEntry) = "${seriesSlug(entry.series, entry.volume)}/${entry.number}"
 
-    override fun fetchPageList(chapter: SChapter): Observable<List<Page>> {
-        return Observable.fromCallable { getPageList(chapter) }
-    }
-
-    private fun getPageList(chapter: SChapter): List<Page> {
-        val parts = chapter.url.removePrefix("/read/").split("/")
-        val guessedSlug = parts[0]
-        val issueNumber = parts[1]
-        val eventId = parts[2].toInt()
-        val chapterIndex = parts[3].toInt()
-
-        val event = events.find { it.id == eventId }!!
-        val entry = event.readingOrder[chapterIndex]
-
-        val cacheKey = "${entry.series}||${entry.volume}"
-        val cachedSlug = slugCache[cacheKey]
-
-        if (cachedSlug != null) {
-            return fetchPagesFromSlug(cachedSlug, issueNumber)
+    private fun issueTarget(chapter: SChapter): IssueTarget {
+        val (slug, number, eventId, index) = chapter.url.removePrefix("/read/").split("/")
+        val event = eventsById[eventId.toInt()]
+        val order = event?.readingOrder.orEmpty()
+        // The position shifts when the reading order is updated, so the issue itself is checked too.
+        val entry = order.getOrNull(index.toInt())?.takeIf { issueKey(it) == "$slug/$number" }
+            ?: order.firstOrNull { issueKey(it) == "$slug/$number" }
+        if (event == null || entry == null) {
+            throw IOException("Este número ya no está en el orden de lectura. Actualiza el evento.")
         }
-
-        // Try direct slug first
-        val directUrl = "$baseUrl/comic/$guessedSlug/$issueNumber"
-        try {
-            val response = client.newCall(
-                Request.Builder().url(directUrl).headers(headers).build()
-            ).execute()
-            val body = response.body?.string() ?: ""
-            val doc = Jsoup.parse(body, directUrl)
-            val pages = doc.select("#reader-all img, .chapter-container img, img.chapter-img")
-            if (pages.isNotEmpty()) {
-                slugCache[cacheKey] = guessedSlug
-                return pages.mapIndexed { i: Int, img: org.jsoup.nodes.Element ->
-                    val src = img.attr("src").ifEmpty { img.attr("data-src") }
-                    Page(i, imageUrl = src)
-                }
-            }
-        } catch (_: Exception) {
-            // Fall through to search
-        }
-
-        return searchAndFetchPages(entry, issueNumber, cacheKey)
+        val volumeYear = volumeYears[entry.series to entry.volume]
+        val years = if (volumeYear != null) volumeYear..volumeYear + 1 else event.years
+        return IssueTarget(SeriesRun(entry.series, years), entry.number.ifEmpty { "1" })
     }
 
-    private fun fetchPagesFromSlug(slug: String, issueNumber: String): List<Page> {
-        val url = "$baseUrl/comic/$slug/$issueNumber"
-        val response = client.newCall(
-            Request.Builder().url(url).headers(headers).build()
-        ).execute()
-        val body = response.body?.string() ?: ""
-        val doc = Jsoup.parse(body, url)
-        return doc.select("#reader-all img, .chapter-container img, img.chapter-img")
-            .mapIndexed { i: Int, img: org.jsoup.nodes.Element ->
-                val src = img.attr("src").ifEmpty { img.attr("data-src") }
-                Page(i, imageUrl = src)
-            }
+    // Page list (from the reader site)
+    //
+    // The first request goes through HttpSource and the next ones are derived from it, because Futon tags it
+    // with this source. Untagged requests cannot open the Cloudflare captcha and fail as "blocked by the server".
+
+    override fun pageListRequest(chapter: SChapter): Request {
+        val target = issueTarget(chapter)
+        val slug = slugCache[target.run]
+        val url = if (slug != null) issueUrl(slug, target.number) else searchUrl(searchQueries(target.run).first(), 1)
+        return siteRequest(url).newBuilder().tag(IssueTarget::class.java, target).build()
     }
 
-    private fun searchAndFetchPages(
-        entry: ReadingEntry,
-        issueNumber: String,
-        cacheKey: String
-    ): List<Page> {
-        val searchQuery = URLEncoder.encode(entry.series, "UTF-8")
-        val searchUrl = "$baseUrl/advanced-search?name=$searchQuery"
+    override fun pageListParse(response: Response): List<Page> {
+        val request = response.request
+        val target = checkNotNull(request.tag(IssueTarget::class.java)) { "Request without issue" }
+        if (request.url.pathSegments.first() == "comic") return parseIssue(response)
 
-        val searchResponse = client.newCall(
-            Request.Builder().url(searchUrl).headers(headers).build()
-        ).execute()
-        val searchBody = searchResponse.body?.string() ?: ""
-        val searchDoc = Jsoup.parse(searchBody, searchUrl)
-        val links = searchDoc.select("a[href*=/comic/]")
-
-        val seriesLower = entry.series.lowercase()
-        val matchedLink = links.firstOrNull { link ->
-            val text = link.text().lowercase()
-            text == seriesLower || text.startsWith(seriesLower)
-        } ?: links.firstOrNull()
-
-        if (matchedLink != null) {
-            val comicPath = matchedLink.attr("href")
-                .replace(baseUrl, "")
-                .trimEnd('/')
-            val slug = comicPath.removePrefix("/comic/")
-            slugCache[cacheKey] = slug
-
-            return fetchPagesFromSlug(slug, issueNumber)
-        }
-
-        return listOf(Page(0, imageUrl = ""))
+        val comic = findComic(request, response.toDocument(), target.run)
+        val issueRequest = request.newBuilder().url(issueUrl(comic.slug, target.number)).build()
+        return parseIssue(client.newCall(issueRequest).execute()).also { slugCache[target.run] = comic.slug }
     }
-
-    override fun pageListRequest(chapter: SChapter): Request = throw UnsupportedOperationException()
-    override fun pageListParse(response: Response): List<Page> = throw UnsupportedOperationException()
-
-    // Image URL
 
     override fun imageUrlParse(response: Response): String = throw UnsupportedOperationException()
 
+    private fun parseIssue(response: Response): List<Page> {
+        val url = response.request.url
+        if (response.code == 404) {
+            response.close()
+            throw IOException("Este número no está en readcomicsonline.ru: $url")
+        }
+        val images = parsePageImages(response.toDocument())
+        if (images.isEmpty()) throw IOException("No se encontraron páginas en $url")
+        return images.mapIndexed { index, image -> Page(index, imageUrl = image) }
+    }
+
+    private fun findComic(request: Request, firstResults: Document, run: SeriesRun): SiteComic {
+        var results: Document? = firstResults
+        for (query in searchQueries(run)) {
+            val comics = mutableListOf<SiteComic>()
+            for (page in 1..MAX_SEARCH_PAGES) {
+                val document = results
+                    ?: client.newCall(request.newBuilder().url(searchUrl(query, page)).build()).execute().toDocument()
+                results = null
+                comics += parseSearchResults(document)
+                if (!hasNextPage(document)) break
+            }
+            pickComic(comics, run.series, run.years)?.let { return it }
+        }
+        throw IOException("${run.series} (${run.years.first}) no está en readcomicsonline.ru")
+    }
+
+    /** Titles end in "(year)", so "Batman (" skips most of the unrelated results that "Batman" returns. */
+    private fun searchQueries(run: SeriesRun): List<String> {
+        val series = run.series.removePrefix("The ")
+        return listOf("$series (", series)
+    }
+
+    private fun searchUrl(query: String, page: Int): HttpUrl = baseUrl.toHttpUrl().newBuilder()
+        .addPathSegment("advanced-search")
+        .addQueryParameter("name", query)
+        .addQueryParameter("page", page.toString())
+        .build()
+
+    private fun issueUrl(slug: String, number: String): HttpUrl = baseUrl.toHttpUrl().newBuilder()
+        .addPathSegment("comic")
+        .addPathSegment(slug)
+        .addPathSegment(number)
+        .build()
+
+    private fun siteRequest(url: HttpUrl): Request = Request.Builder().url(url).headers(headers).build()
+
+    private fun Response.toDocument(): Document = use {
+        if (!isSuccessful) throw IOException("HTTP $code: ${request.url}")
+        Jsoup.parse(body?.string().orEmpty(), request.url.toString())
+    }
+
     // Helpers
 
+    private fun readAsset(name: String): String {
+        val stream = checkNotNull(javaClass.getResourceAsStream("/assets/$name")) { "Missing asset $name" }
+        return stream.bufferedReader().use { it.readText() }
+    }
+
     private fun paginateEvents(events: List<ComicEvent>, page: Int): MangasPage {
-        val start = (page - 1) * pageSize
+        val start = (page - 1) * PAGE_SIZE
         if (start >= events.size) return MangasPage(emptyList(), false)
-        val end = minOf(start + pageSize, events.size)
+        val end = minOf(start + PAGE_SIZE, events.size)
         val mangas = events.subList(start, end).map { eventToManga(it) }
         return MangasPage(mangas, end < events.size)
     }
@@ -260,10 +267,6 @@ class ComicEventsSource : HttpSource() {
         genre = (listOf(event.publisher, event.tone) + event.genres).joinToString(", ")
         status = SManga.COMPLETED
 
-        val firstSeries = event.readingOrder.firstOrNull()
-        if (firstSeries != null) {
-            val slug = seriesSlug(firstSeries.series, firstSeries.volume)
-            thumbnail_url = "$baseUrl/uploads/manga/$slug/cover/cover_250x350.jpg"
-        }
+        thumbnail_url = covers.optString(event.id.toString()).ifEmpty { null }
     }
 }

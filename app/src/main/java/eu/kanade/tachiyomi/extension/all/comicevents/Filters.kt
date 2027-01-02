@@ -3,6 +3,9 @@ package eu.kanade.tachiyomi.extension.all.comicevents
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 
+val TONES = arrayOf("Light", "Adventure", "Dark", "Epic")
+val RECEPTIONS = arrayOf("Acclaimed", "Positive", "Mixed", "Negative")
+
 class PublisherFilter(publishers: List<String>) : Filter.Select<String>(
     "Editorial",
     arrayOf("Todas", *publishers.toTypedArray())
@@ -15,7 +18,7 @@ class GenreFilter(genres: List<String>) : Filter.Select<String>(
 
 class ToneFilter : Filter.Select<String>(
     "Tono",
-    arrayOf("Todos", "Light", "Adventure", "Dark", "Epic")
+    arrayOf("Todos", *TONES)
 )
 
 class SortFilter : Filter.Select<String>(
@@ -25,19 +28,21 @@ class SortFilter : Filter.Select<String>(
 
 class ReceptionFilter : Filter.Select<String>(
     "Recepción",
-    arrayOf("Todas", "Acclaimed", "Well received", "Mixed", "Poorly received")
+    arrayOf("Todas", *RECEPTIONS)
 )
 
 fun buildFilterList(events: List<ComicEvent>): FilterList {
     val publishers = events.map { it.publisher }.distinct().sorted()
     val genres = events.flatMap { it.genres }.distinct().sorted()
-    return FilterList(
+    val filters = listOf(
         SortFilter(),
         PublisherFilter(publishers),
         GenreFilter(genres),
         ToneFilter(),
-        ReceptionFilter()
+        ReceptionFilter(),
     )
+    // Futon titles each group of options after the header that precedes it.
+    return FilterList(filters.flatMap { listOf(Filter.Header(it.name), it) })
 }
 
 fun applyFilters(events: List<ComicEvent>, filters: FilterList): List<ComicEvent> {
