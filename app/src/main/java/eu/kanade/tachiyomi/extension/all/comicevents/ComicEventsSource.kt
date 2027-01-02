@@ -269,8 +269,12 @@ class ComicEventsSource : HttpSource() {
         if (event.receptionNote != null) parts.add("  ${event.receptionNote}")
         if (event.score != null) parts.add("Score: ${event.score}")
         parts.add("Numeros: ${event.issueCount}")
-        val available = event.readingOrder.count { it.sitePath != null }
-        parts.add("Disponibles para leer: $available de ${event.readingOrder.size}")
+        val (collections, issues) = event.readingOrder.partition { it.type == COLLECTION }
+        parts.add("Disponibles para leer: ${issues.count { it.sitePath != null }} de ${issues.size}")
+        if (collections.isNotEmpty()) {
+            val title = collections.first().series
+            parts.add("Recopilación al final de la lista: $title (${collections.size} en total)")
+        }
         if (event.genres.isNotEmpty()) parts.add("Generos: ${event.genres.joinToString(", ")}")
         description = parts.joinToString("\n")
 

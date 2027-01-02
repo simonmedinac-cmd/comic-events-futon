@@ -33,6 +33,9 @@ data class ComicEvent(
         }
 }
 
+/** Entry type of an edition that collects the event; they come after its reading order. */
+const val COLLECTION = 4
+
 data class ReadingEntry(
     val type: Int,
     val series: String,
@@ -49,6 +52,7 @@ data class ReadingEntry(
             1 -> "Principal"
             2 -> "Tie-in"
             3 -> "Epílogo"
+            COLLECTION -> "Recopilación"
             else -> ""
         }
 

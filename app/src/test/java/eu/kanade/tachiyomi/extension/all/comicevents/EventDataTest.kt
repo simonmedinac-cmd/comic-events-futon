@@ -36,5 +36,20 @@ class EventDataTest {
         assertEquals("the-amazing-spiderman-2022/43", path("Gang War", "Amazing Spider-Man", "43"))
         // The 2014 issue is not on the site; the one from the 2016 run is another comic.
         assertEquals(null, path("Batman: Endgame", "Batman", "37"))
+        // Uploaded again under another number, and filed under another title.
+        assertEquals("batman-2016/138.1", path("Gotham War", "Batman", "138"))
+        assertEquals("batmanshadow-2017/1", path("Batman/The Shadow", "Batman/The Shadow", "1"))
+        assertEquals("the-walking-dead-deluxe-2020/1", path("The Walking Dead", "The Walking Dead", "1"))
+    }
+
+    @Test
+    fun collectionsComeLastAndCanBeRead() {
+        val knightfall = events.first { it.name == "Batman: Knightfall" }.readingOrder
+        assertEquals("[Recopilación] KnightFall Omnibus #1", knightfall.first { it.type == COLLECTION }.displayName)
+        assertEquals("[Recopilación] KnightFall Omnibus #86", knightfall.last().displayName)
+        for (event in events) {
+            val collections = event.readingOrder.dropWhile { it.type != COLLECTION }
+            assertEquals(event.name, true, collections.all { it.type == COLLECTION && it.sitePath != null })
+        }
     }
 }
