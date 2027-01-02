@@ -30,6 +30,9 @@ private const val XOXO_BASE_URL = "https://xoxocomic.com"
 /** Between facts that share a line of the description. */
 private const val SEPARATOR = " \u00b7 "
 
+/** Starts each group of facts, so they stay apart even when the description is run into one line. */
+private const val BULLET = "\u2022"
+
 class ComicEventsSource : HttpSource() {
 
     override val name = "Comic Events"
@@ -60,6 +63,17 @@ class ComicEventsSource : HttpSource() {
                     else -> request.newBuilder().header("Referer", "https://${request.url.host}/").build()
                 },
             )
+        }
+        // xoxocomic.com answers an image request with an error status even when the body IS the image, so
+        // going by the status alone fails every page. Keiyoushi's own XoxoComics extension rewrites the same
+        // way. The content type is the guard: a real block page is HTML and still fails, as it should.
+        .addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (response.code in 400..499 && response.header("Content-Type").orEmpty().startsWith("image/")) {
+                response.newBuilder().code(200).message("OK").build()
+            } else {
+                response
+            }
         }
         .build()
 
@@ -327,10 +341,8 @@ class ComicEventsSource : HttpSource() {
 
         // Futon renders the description as Markdown, where a single newline is only a space. Blank lines are
         // what makes a paragraph, so related facts share a line and every group stands on its own.
-        val blocks = mutableListOf(
-            event.description,
-            listOf(event.dates, event.publisher, "${event.issueCount} issues").joinToString(SEPARATOR),
-        )
+        val blocks = mutableListOf(event.description)
+        blocks.add(listOf(event.dates, event.publisher, "${event.issueCount} issues").joinToString(SEPARATOR))
         val available = event.issues.count { it.sitePath != null }
         blocks.add("Available: ${event.availability.label} ($available of ${event.issues.size})")
 
@@ -352,7 +364,9 @@ class ComicEventsSource : HttpSource() {
             val title = collections.first().series
             blocks.add("Collected edition at the end of the list: $title (${collections.size} in all)")
         }
-        description = blocks.joinToString("\n\n")
+        // Futon runs the description together into one line, so a blank line alone does not separate the
+        // groups. Each carries a bullet too, which reads as a list whether or not the line breaks survive.
+        description = blocks.first() + blocks.drop(1).joinToString("") { "\n\n$BULLET $it" }
 
         // No genres: Futon would offer them as filters, but under keys that never match the ones in the filter list.
         status = SManga.COMPLETED
