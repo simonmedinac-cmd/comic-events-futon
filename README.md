@@ -80,7 +80,7 @@ Los datos se sincronizan desde [comic-events-finder](https://github.com/simonmed
 ## Limitaciones
 
 - 12.703 de los 14.850 números están en los sitios: 5.225 en readcomicsonline.ru y el resto en xoxocomic.com, que cubre las series anteriores a 2016. En 38 eventos se añade al final una edición que los recopila, marcada como "[Recopilación]".
-- Los eventos de los que no se puede leer nada no llevan portada, para que no parezca que ofrecen algo que no está. Además faltan portadas en algunos eventos de editoriales que no son Marvel ni DC.
+- Los eventos de los que no se puede leer nada no llevan portada, para que no parezca que ofrecen algo que no está. Si ningún wiki tiene la portada pero el evento sí tiene números, al abrirlo se usa la primera página de su primer número, que es la portada de ese número.
 - Los datos no se actualizan solos.
 
 Las portadas se cargan desde los wikis de [Fandom](https://www.fandom.com/).
